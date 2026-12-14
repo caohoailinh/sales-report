@@ -1,0 +1,3198 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Báo Cáo & Phân Tích Bán Hàng Trực Quan</title>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    
+    <!-- SheetJS (xlsx) CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Tùy chỉnh thanh cuộn */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Hiệu ứng kéo thả file */
+        .drop-zone-active {
+            border-color: #2563eb !important;
+            background-color: #eff6ff !important;
+        }
+
+        /* Định dạng chuẩn in ấn A4 */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 12mm;
+            }
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                font-size: 11pt !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-shadow-none {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+            }
+            .print-break-inside-avoid {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            .print-grid-2 {
+                display: grid !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 12px !important;
+            }
+            .print-grid-4 {
+                display: grid !important;
+                grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+                gap: 10px !important;
+            }
+            canvas {
+                max-width: 100% !important;
+                max-height: 240px !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-blue-600 selection:text-white">
+
+    <!-- ==================== HEADER THƯƠNG HIỆU & ĐIỀU KHIỂN ==================== -->
+    <header class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-lg border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <!-- Thông tin đơn vị -->
+                <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-200 border border-blue-400/30">
+                            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+                            SALES ANALYTICS PRO
+                        </span>
+                        <span id="header-sync-badge" class="no-print inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">
+                            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                            Chế độ cục bộ (Chưa kết nối Sheets)
+                        </span>
+                    </div>
+                    <h1 id="display-company-name" class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+                        CÔNG TY CỔ PHẦN CÔNG NGHỆ & THƯƠNG MẠI MINH PHÁT
+                    </h1>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-slate-300">
+                        <span class="flex items-center gap-1">
+                            <i data-lucide="file-badge" class="w-3.5 h-3.5 text-blue-400"></i>
+                            MST: <strong id="display-tax-code" class="text-white font-semibold">0316892451</strong>
+                        </span>
+                        <span class="hidden sm:inline text-slate-600">|</span>
+                        <span class="flex items-center gap-1">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-blue-400"></i>
+                            <span id="display-address">Tầng 12, Tòa nhà Viettel Complex, 285 Cách Mạng Tháng 8, Q.10, TP.HCM</span>
+                        </span>
+                        <span class="hidden sm:inline text-slate-600">|</span>
+                        <span class="flex items-center gap-1">
+                            <i data-lucide="phone" class="w-3.5 h-3.5 text-blue-400"></i>
+                            <span id="display-phone">028 7300 8899</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Thanh nút chức năng chính -->
+                <div class="no-print flex flex-wrap items-center gap-2">
+                    <button onclick="openConfigModal()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-sm transition cursor-pointer">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                        <span>Cấu hình Đơn vị & Sheets</span>
+                    </button>
+                    
+                    <button onclick="exportReportExcel()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition cursor-pointer">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        <span>Xuất Excel Báo Cáo</span>
+                    </button>
+
+                    <button onclick="window.print()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition cursor-pointer">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>In Báo Cáo (A4)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tiêu đề báo cáo & Kỳ báo cáo -->
+            <div class="mt-4 pt-4 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-blue-200 uppercase tracking-wide">
+                        BÁO CÁO PHÂN TÍCH DOANH THU & HIỆU QUẢ BÁN HÀNG
+                    </h2>
+                </div>
+                <div class="text-xs sm:text-sm text-slate-300 flex items-center gap-2">
+                    <i data-lucide="calendar-range" class="w-4 h-4 text-blue-400"></i>
+                    <span>Kỳ báo cáo: <strong id="display-report-period" class="text-white">Toàn bộ dữ liệu</strong></span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== NỘI DUNG CHÍNH ==================== -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 1. KHU VỰC NHẬP DỮ LIỆU EXCEL & ĐỒNG BỘ GOOGLE SHEETS -->
+        <section class="no-print bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                <!-- Vùng kéo thả file Excel -->
+                <div class="lg:col-span-7">
+                    <div id="drop-zone" onclick="document.getElementById('excel-file-input').click()" 
+                         class="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-4 transition cursor-pointer bg-slate-50/70 hover:bg-blue-50/40 flex flex-col sm:flex-row items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                            <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+                        </div>
+                        <div class="text-center sm:text-left flex-1">
+                            <p class="text-sm font-semibold text-slate-800">
+                                Tải lên file báo cáo bán hàng (<span class="text-blue-600">.xlsx, .xls, .csv</span>)
+                            </p>
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                Kéo thả tệp vào đây hoặc nhấn để chọn file từ máy tính. Hỗ trợ tự động nhận diện tên cột linh hoạt.
+                            </p>
+                        </div>
+                        <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleFileSelect(event)">
+                    </div>
+                </div>
+
+                <!-- Các nút thao tác dữ liệu nhanh -->
+                <div class="lg:col-span-5 flex flex-wrap sm:justify-end gap-2.5">
+                    <button onclick="downloadSampleExcel()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition cursor-pointer">
+                        <i data-lucide="download" class="w-4 h-4 text-blue-600"></i>
+                        <span>Tải File Excel Mẫu</span>
+                    </button>
+
+                    <button onclick="loadDemoData(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition cursor-pointer" title="Khôi phục dữ liệu mẫu mặc định">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4 text-slate-600"></i>
+                        <span>Dữ liệu Demo</span>
+                    </button>
+
+                    <button id="btn-sync-push" onclick="syncPushToSheets()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition cursor-pointer">
+                        <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                        <span>Lưu lên Google Sheets</span>
+                    </button>
+
+                    <button id="btn-sync-pull" onclick="syncPullFromSheets()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-300 transition cursor-pointer">
+                        <i data-lucide="cloud-download" class="w-4 h-4"></i>
+                        <span>Tải từ Google Sheets</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. BỘ LỌC DỮ LIỆU ĐA CHIỀU -->
+        <section class="no-print bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="filter" class="w-4 h-4 text-blue-600"></i>
+                    <h3 class="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wide">Bộ Lọc Phân Tích Đa Chiều</h3>
+                </div>
+                <button onclick="resetFilters(true)" class="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    <span>Đặt lại bộ lọc</span>
+                </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Từ ngày</label>
+                    <input type="date" id="filter-date-from" onchange="applyFilters()" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Đến ngày</label>
+                    <input type="date" id="filter-date-to" onchange="applyFilters()" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Kênh bán hàng</label>
+                    <select id="filter-channel" onchange="applyFilters()" class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"></select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nhân viên</label>
+                    <select id="filter-staff" onchange="applyFilters()" class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"></select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Khách hàng</label>
+                    <select id="filter-customer" onchange="applyFilters()" class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"></select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tìm mặt hàng / Nhóm</label>
+                    <input type="text" id="filter-product-search" oninput="applyFilters()" placeholder="Tên SP, mã hàng..." class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. CÁC THẺ CHỈ SỐ KPI TỔNG QUAN -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print-grid-4 print-break-inside-avoid">
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 print-shadow-none">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Tổng Doanh Thu</span>
+                    <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                        <i data-lucide="banknote" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <p id="kpi-revenue" class="mt-2 text-xl sm:text-2xl font-extrabold text-slate-900">0 ₫</p>
+                <p class="mt-1 text-xs text-slate-500">Doanh thu thuần sau chiết khấu</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 print-shadow-none">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Lợi Nhuận Gộp</span>
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <i data-lucide="trending-up" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <p id="kpi-profit" class="mt-2 text-xl sm:text-2xl font-extrabold text-emerald-700">0 ₫</p>
+                <p class="mt-1 text-xs text-slate-500">Tỷ suất biên LN: <strong id="kpi-margin" class="text-emerald-700">0%</strong></p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 print-shadow-none">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Sản Lượng Bán Ra</span>
+                    <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                        <i data-lucide="package-check" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <p id="kpi-quantity" class="mt-2 text-xl sm:text-2xl font-extrabold text-slate-900">0</p>
+                <p id="kpi-sku-count" class="mt-1 text-xs text-slate-500">Trên 0 mặt hàng</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 print-shadow-none">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Số Đơn & Giá Trị TB</span>
+                    <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <p id="kpi-orders" class="mt-2 text-xl sm:text-2xl font-extrabold text-slate-900">0</p>
+                <p class="mt-1 text-xs text-slate-500">TB/đơn (AOV): <strong id="kpi-aov" class="text-indigo-700">0 ₫</strong></p>
+            </div>
+        </section>
+
+        <!-- 4. THANH ĐIỀU KHIỂN GÓC NHÌN & MẪU BIỂU ĐỒ -->
+        <section class="no-print bg-white rounded-2xl shadow-sm border border-slate-200/80 p-3.5 sm:px-5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <h3 class="text-xs sm:text-sm font-bold text-slate-900">Chế Độ Hiển Thị & Mẫu Biểu Đồ Trực Quan</h3>
+                    <p class="text-[11px] text-slate-500">Chọn bố cục phân tích hoặc đổi trực tiếp kiểu biểu đồ trên từng thẻ</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+                <button onclick="setDashboardLayout('all')" id="layout-btn-all" class="layout-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-700 shadow-sm transition cursor-pointer">
+                    Tất cả biểu đồ (7)
+                </button>
+                <button onclick="setDashboardLayout('executive')" id="layout-btn-executive" class="layout-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                    Tổng quan điều hành
+                </button>
+                <button onclick="setDashboardLayout('pareto')" id="layout-btn-pareto" class="layout-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                    Phân tích Pareto & Tương quan
+                </button>
+                <button onclick="setDashboardLayout('team_channel')" id="layout-btn-team_channel" class="layout-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                    So sánh Nhân viên & Kênh
+                </button>
+            </div>
+        </section>
+
+        <!-- 5. HỆ THỐNG 7 BIỂU ĐỒ TRỰC QUAN ĐA MẪU -->
+        <!-- Hàng biểu đồ 1: Xu hướng thời gian & Tỷ trọng kênh -->
+        <section id="chart-row-1" class="grid grid-cols-1 lg:grid-cols-12 gap-5 print-grid-2 print-break-inside-avoid">
+            <!-- Biểu đồ 1: Xu hướng Doanh thu & Lợi nhuận -->
+            <div id="card-chart-trend" class="lg:col-span-8 bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 print-shadow-none flex flex-col">
+                <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">1. Xu Hướng Doanh Thu & Lợi Nhuận Theo Thời Gian</h3>
+                        <p class="text-xs text-slate-500">So sánh doanh thu thuần và lợi nhuận gộp theo kỳ phát sinh</p>
+                    </div>
+                    <div class="no-print flex flex-wrap items-center gap-1.5">
+                        <!-- Bộ chọn mẫu biểu đồ 1 -->
+                        <select id="type-chart-trend" onchange="changeChartType('trend', this.value)" class="px-2.5 py-1 text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 rounded-lg outline-none cursor-pointer">
+                            <option value="combo">Cột & Đường (Combo)</option>
+                            <option value="line_area">Đường & Vùng (Line/Area)</option>
+                            <option value="stacked_bar">Cột chồng (Stacked Bar)</option>
+                            <option value="stacked_area">Vùng xếp chồng (Area)</option>
+                        </select>
+                        <!-- Nhóm thời gian -->
+                        <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
+                            <button id="btn-time-day" onclick="setTimeGrouping('day')" class="px-2 py-1 rounded-md bg-white text-blue-700 shadow-sm font-semibold cursor-pointer">Ngày</button>
+                            <button id="btn-time-week" onclick="setTimeGrouping('week')" class="px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer">Tuần</button>
+                            <button id="btn-time-month" onclick="setTimeGrouping('month')" class="px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer">Tháng</button>
+                        </div>
+                        <!-- Nút phóng to -->
+                        <button onclick="openExpandModal('trend')" title="Phóng to biểu đồ" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">
+                            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="relative flex-1 min-h-[290px]">
+                    <canvas id="chart-trend"></canvas>
+                </div>
+            </div>
+
+            <!-- Biểu đồ 2: Tỷ trọng theo Kênh bán hàng -->
+            <div id="card-chart-channel" class="lg:col-span-4 bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 print-shadow-none flex flex-col">
+                <div class="flex items-start justify-between gap-2 mb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">2. Kênh Bán Hàng</h3>
+                        <p class="text-xs text-slate-500">Cơ cấu doanh thu từng kênh</p>
+                    </div>
+                    <div class="no-print flex items-center gap-1.5 shrink-0">
+                        <select id="type-chart-channel" onchange="changeChartType('channel', this.value)" class="px-2 py-1 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg outline-none cursor-pointer">
+                            <option value="doughnut">Vành khuyên (Doughnut)</option>
+                            <option value="pie">Biểu đồ Tròn (Pie)</option>
+                            <option value="bar">Cột đứng (Bar)</option>
+                            <option value="polarArea">Hoa hướng dương (Polar)</option>
+                        </select>
+                        <button onclick="openExpandModal('channel')" title="Phóng to biểu đồ" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">
+                            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="relative h-[205px] my-auto">
+                    <canvas id="chart-channel"></canvas>
+                </div>
+                <!-- Bảng chú giải tỷ trọng kênh -->
+                <div id="channel-legend-list" class="mt-4 pt-3 border-t border-slate-100 space-y-2 text-xs"></div>
+            </div>
+        </section>
+
+        <!-- Hàng biểu đồ 2: Nhân viên, Top Mặt hàng, Top Khách hàng -->
+        <section id="chart-row-2" class="grid grid-cols-1 lg:grid-cols-3 gap-5 print-grid-2 print-break-inside-avoid">
+            <!-- Biểu đồ 3: Hiệu suất Nhân viên -->
+            <div id="card-chart-staff" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 print-shadow-none flex flex-col">
+                <div class="flex items-start justify-between gap-2 mb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">3. Hiệu Suất Nhân Viên</h3>
+                        <p id="subtitle-chart-staff" class="text-xs text-slate-500">Xếp hạng doanh số & lợi nhuận</p>
+                    </div>
+                    <div class="no-print flex items-center gap-1.5 shrink-0">
+                        <select id="type-chart-staff" onchange="changeChartType('staff', this.value)" class="px-2 py-1 text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg outline-none cursor-pointer">
+                            <option value="horizontal_bar">Cột ngang xếp hạng</option>
+                            <option value="grouped_bar">Cột kép DT vs LN</option>
+                            <option value="radar">Radar đa chỉ số</option>
+                            <option value="bubble">Bong bóng (Đơn-DT-LN)</option>
+                        </select>
+                        <button onclick="openExpandModal('staff')" title="Phóng to biểu đồ" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">
+                            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="relative flex-1 min-h-[290px]">
+                    <canvas id="chart-staff"></canvas>
+                </div>
+            </div>
+
+            <!-- Biểu đồ 4: Top Mặt hàng bán chạy -->
+            <div id="card-chart-product" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 print-shadow-none flex flex-col">
+                <div class="flex items-start justify-between gap-2 mb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">4. Phân Tích Mặt Hàng</h3>
+                        <p id="subtitle-chart-product" class="text-xs text-slate-500">Top sản phẩm dẫn đầu danh mục</p>
+                    </div>
+                    <div class="no-print flex items-center gap-1.5 shrink-0">
+                        <select id="type-chart-product" onchange="changeChartType('product', this.value)" class="px-2 py-1 text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded-lg outline-none cursor-pointer">
+                            <option value="horizontal_bar">Cột ngang Top SP</option>
+                            <option value="dual_axis">Cột kép DT & SL (2 trục)</option>
+                            <option value="treemap">Bản đồ khối (Treemap)</option>
+                            <option value="doughnut">Vành khuyên Top SP</option>
+                        </select>
+                        <button onclick="openExpandModal('product')" title="Phóng to biểu đồ" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">
+                            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+                <!-- Thanh chọn chỉ số phụ cho cột ngang -->
+                <div id="product-metric-bar" class="no-print flex justify-end mb-2">
+                    <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-medium">
+                        <button id="btn-prod-rev" onclick="setProductMetric('revenue')" class="px-2 py-0.5 rounded-md bg-white text-blue-700 shadow-sm font-semibold cursor-pointer">Theo Doanh thu</button>
+                        <button id="btn-prod-qty" onclick="setProductMetric('quantity')" class="px-2 py-0.5 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer">Theo Số lượng</button>
+                    </div>
+                </div>
+                <div id="product-canvas-wrapper" class="relative flex-1 min-h-[265px]">
+                    <canvas id="chart-product"></canvas>
+                </div>
+                <!-- Container HTML Treemap cho Mặt hàng -->
+                <div id="product-treemap-wrapper" class="hidden flex-1 min-h-[265px] grid grid-cols-12 gap-1.5 content-stretch"></div>
+            </div>
+
+            <!-- Biểu đồ 5: Top Khách hàng -->
+            <div id="card-chart-customer" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 print-shadow-none flex flex-col">
+                <div class="flex items-start justify-between gap-2 mb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">5. Phân Tích Khách Hàng</h3>
+                        <p id="subtitle-chart-customer" class="text-xs text-slate-500">Khách hàng đóng góp doanh thu cao</p>
+                    </div>
+                    <div class="no-print flex items-center gap-1.5 shrink-0">
+                        <select id="type-chart-customer" onchange="changeChartType('customer', this.value)" class="px-2 py-1 text-xs font-semibold bg-cyan-50 text-cyan-800 border border-cyan-200 rounded-lg outline-none cursor-pointer">
+                            <option value="horizontal_bar">Cột ngang Top KH</option>
+                            <option value="pareto">Pareto 80/20 (Tích lũy %)</option>
+                            <option value="scatter">Phân tán (Đơn vs Doanh thu)</option>
+                        </select>
+                        <button onclick="openExpandModal('customer')" title="Phóng to biểu đồ" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">
+                            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="relative flex-1 min-h-[290px]">
+                    <canvas id="chart-customer"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Hàng biểu đồ 3: 2 Biểu đồ phân tích chuyên sâu mới (Biểu đồ 6 & Biểu đồ 7) -->
+        <section id="chart-row-3" class="grid grid-cols-1 lg:grid-cols-12 gap-5 print-grid-2 print-break-inside-avoid">
+            <!-- Biểu đồ 6: Cấu trúc Doanh thu theo Kênh & Thời gian -->
+            <div id="card-chart-channel-time" class="lg:col-span-6 bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 print-shadow-none flex flex-col">
+                <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">6. Cấu Trúc Doanh Thu Kênh Theo Thời Gian</h3>
+                        <p id="subtitle-chart-channel-time" class="text-xs text-slate-500">Biến động doanh thu từng kênh qua các mốc thời gian</p>
+                    </div>
+                    <div class="no-print flex items-center gap-1.5">
+                        <select id="type-chart-channelTime" onchange="changeChartType('channelTime', this.value)" class="px-2.5 py-1 text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200 rounded-lg outline-none cursor-pointer">
+                            <option value="stacked_bar">Cột chồng theo Kênh (Stacked)</option>
+                            <option value="grouped_bar">Cột nhóm so sánh (Grouped)</option>
+                            <option value="multi_line">Đường đa chuỗi (Multi-line)</option>
+                        </select>
+                        <button onclick="openExpandModal('channelTime')" title="Phóng to biểu đồ" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">
+                            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="relative flex-1 min-h-[280px]">
+                    <canvas id="chart-channel-time"></canvas>
+                </div>
+            </div>
+
+            <!-- Biểu đồ 7: Biên Lợi Nhuận, Tương Quan & Mục Tiêu Doanh Thu -->
+            <div id="card-chart-margin-target" class="lg:col-span-6 bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 print-shadow-none flex flex-col">
+                <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">7. Biên Lợi Nhuận & Tiến Độ Mục Tiêu</h3>
+                        <p id="subtitle-chart-margin-target" class="text-xs text-slate-500">Tỷ suất sinh lời theo mặt hàng và tương quan giá trị</p>
+                    </div>
+                    <div class="no-print flex items-center gap-1.5">
+                        <select id="type-chart-marginTarget" onchange="changeChartType('marginTarget', this.value)" class="px-2.5 py-1 text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 rounded-lg outline-none cursor-pointer">
+                            <option value="margin_bar">Cột Biên Lợi Nhuận % theo SP</option>
+                            <option value="bubble_product">Bong bóng (SL - Đơn giá - LN)</option>
+                            <option value="gauge_target">Đồng hồ đo Mục tiêu (Gauge)</option>
+                        </select>
+                        <button onclick="openExpandModal('marginTarget')" title="Phóng to biểu đồ" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">
+                            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+                <div id="margin-canvas-wrapper" class="relative flex-1 min-h-[280px]">
+                    <canvas id="chart-margin-target"></canvas>
+                </div>
+                <!-- Khung nhập mục tiêu doanh thu khi chọn chế độ Gauge -->
+                <div id="gauge-target-controls" class="hidden mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2">
+                        <label for="input-revenue-target" class="font-semibold text-slate-700">Mục tiêu doanh thu kỳ (VNĐ):</label>
+                        <input type="number" id="input-revenue-target" step="10000000" value="1500000000" onchange="updateRevenueTarget(this.value)" class="w-40 px-2.5 py-1 border border-slate-300 rounded-lg font-bold text-blue-700 outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div id="gauge-status-text" class="font-semibold text-emerald-700">Đạt 0% kế hoạch</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. BẢNG TỔNG HỢP CHI TIẾT ĐA CHIỀU -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 print-shadow-none overflow-hidden print-break-inside-avoid">
+            <div class="p-4 sm:px-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">Bảng Số Liệu Tổng Hợp & Chi Tiết</h3>
+                    <p id="table-summary-info" class="text-xs text-slate-500">Tổng hợp dữ liệu theo từng chiều phân tích</p>
+                </div>
+                <div class="no-print flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                        <button onclick="switchTableTab('channel')" id="tab-btn-channel" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-700 shadow-sm transition cursor-pointer">Theo Kênh</button>
+                        <button onclick="switchTableTab('staff')" id="tab-btn-staff" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">Theo Nhân viên</button>
+                        <button onclick="switchTableTab('product')" id="tab-btn-product" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">Theo Mặt hàng</button>
+                        <button onclick="switchTableTab('customer')" id="tab-btn-customer" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">Theo Khách hàng</button>
+                        <button onclick="switchTableTab('detail')" id="tab-btn-detail" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">Sổ chi tiết</button>
+                    </div>
+                    <input type="text" id="table-search-input" oninput="renderActiveTable()" placeholder="Tìm trong bảng..." class="px-3 py-1.5 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead id="data-table-head" class="bg-slate-100/80 text-slate-700 text-xs uppercase font-bold border-b border-slate-200">
+                        <!-- Render động bằng JS -->
+                    </thead>
+                    <tbody id="data-table-body" class="divide-y divide-slate-200/70 text-xs sm:text-sm text-slate-700">
+                        <!-- Render động bằng JS -->
+                    </tbody>
+                    <tfoot id="data-table-foot" class="bg-blue-50/60 font-bold text-slate-900 text-xs sm:text-sm border-t-2 border-slate-300">
+                        <!-- Render động bằng JS -->
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Phân trang cho Sổ chi tiết -->
+            <div id="table-pagination" class="no-print hidden px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs">
+                <span id="pagination-info" class="text-slate-600">Trang 1 / 1</span>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="changePage(-1)" id="btn-prev-page" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-50 cursor-pointer">Trước</button>
+                    <button onclick="changePage(1)" id="btn-next-page" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-50 cursor-pointer">Sau</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. KHUNG CHỮ KÝ KHI IN BÁO CÁO (CHỈ HIỆN KHI IN) -->
+        <section class="hidden print-only mt-8 pt-6 print-break-inside-avoid">
+            <div class="text-right text-xs italic mb-4" id="print-date-string">
+                Ngày ... tháng ... năm 2026
+            </div>
+            <div class="grid grid-cols-3 gap-4 text-center text-xs">
+                <div>
+                    <p class="font-bold uppercase">Người lập biểu</p>
+                    <p class="italic text-[11px] text-slate-600">(Ký, họ tên)</p>
+                    <div class="h-20"></div>
+                    <p id="print-preparer-name" class="font-bold">Nguyễn Thị Minh Anh</p>
+                </div>
+                <div>
+                    <p class="font-bold uppercase">Kế toán trưởng</p>
+                    <p class="italic text-[11px] text-slate-600">(Ký, họ tên)</p>
+                    <div class="h-20"></div>
+                    <p id="print-accountant-name" class="font-bold">Trần Văn Hoàng</p>
+                </div>
+                <div>
+                    <p class="font-bold uppercase">Giám đốc</p>
+                    <p class="italic text-[11px] text-slate-600">(Ký, họ tên, đóng dấu)</p>
+                    <div class="h-20"></div>
+                    <p id="print-director-name" class="font-bold">Lê Quốc Bảo</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== MODAL CẤU HÌNH ĐƠN VỊ & GOOGLE SHEETS ==================== -->
+    <div id="config-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden my-8">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="building-2" class="w-5 h-5 text-blue-400"></i>
+                    <h3 class="text-base sm:text-lg font-bold">Cấu Hình Thông Tin Đơn Vị & Google Sheets</h3>
+                </div>
+                <button onclick="closeConfigModal()" class="text-slate-400 hover:text-white p-1 rounded-lg transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+                <!-- Thông tin pháp nhân -->
+                <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-blue-700 mb-3 flex items-center gap-1.5">
+                        <i data-lucide="info" class="w-4 h-4"></i>
+                        1. Thông tin Đơn vị hiển thị trên Báo cáo & Mẫu in
+                    </h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Tên Đơn vị / Công ty *</label>
+                            <input type="text" id="cfg-company-name" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="VD: CÔNG TY TNHH THƯƠNG MẠI ABC">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Mã số thuế (MST)</label>
+                            <input type="text" id="cfg-tax-code" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="VD: 0316892451">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Số điện thoại liên hệ</label>
+                            <input type="text" id="cfg-phone" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="VD: 028 7300 8899">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Địa chỉ trụ sở</label>
+                            <input type="text" id="cfg-address" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Người lập biểu</label>
+                            <input type="text" id="cfg-preparer" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Họ tên người lập">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Kế toán trưởng</label>
+                            <input type="text" id="cfg-accountant" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Họ tên kế toán trưởng">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Giám đốc / Thủ trưởng đơn vị</label>
+                            <input type="text" id="cfg-director" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Họ tên giám đốc">
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="border-slate-200">
+
+                <!-- Kết nối Google Sheets -->
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
+                            <i data-lucide="sheet" class="w-4 h-4"></i>
+                            2. Kết nối lưu trữ Google Sheets (Apps Script Web App)
+                        </h4>
+                        <button type="button" onclick="toggleAppsScriptGuide()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline flex items-center gap-1 cursor-pointer">
+                            <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+                            Xem mã Code.gs mẫu
+                        </button>
+                    </div>
+                    
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Google Apps Script Web App URL</label>
+                    <input type="url" id="cfg-webapp-url" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none font-mono text-xs" placeholder="https://script.google.com/macros/s/AKfycbx.../exec">
+                    <p class="text-[11px] text-slate-500 mt-1">
+                        Dán đường dẫn Web App đã triển khai (Deploy) từ Google Sheets để lưu cấu hình đơn vị và dữ liệu báo cáo lên đám mây.
+                    </p>
+
+                    <!-- Khung hướng dẫn mã Code.gs -->
+                    <div id="apps-script-guide" class="hidden mt-3 bg-slate-900 text-slate-100 rounded-xl p-4 text-xs space-y-2.5">
+                        <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+                            <span class="font-bold text-amber-400">Hướng dẫn cài đặt Google Apps Script (Code.gs)</span>
+                            <button type="button" onclick="copyAppsScriptCode()" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-semibold flex items-center gap-1 cursor-pointer">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                Copy mã Code.gs
+                            </button>
+                        </div>
+                        <ol class="list-decimal list-inside space-y-1 text-slate-300 text-[11px]">
+                            <li>Tạo một file <strong>Google Sheets</strong> mới trên Google Drive của bạn.</li>
+                            <li>Trên thanh menu chọn <strong>Tiện ích mở rộng (Extensions) &rarr; Apps Script</strong>.</li>
+                            <li>Xóa mã cũ, dán toàn bộ đoạn mã bên dưới vào và nhấn <strong>Lưu (Ctrl+S)</strong>.</li>
+                            <li>Nhấn <strong>Triển khai (Deploy) &rarr; Tùy chọn triển khai mới (New deployment)</strong> &rarr; Chọn loại: <strong>Ứng dụng web (Web app)</strong>.</li>
+                            <li>Mục <em>Người có quyền truy cập (Who has access)</em> chọn <strong>Bất kỳ ai (Anyone)</strong> &rarr; Nhấn <strong>Triển khai</strong> và copy URL dán vào ô phía trên.</li>
+                        </ol>
+                        <pre id="apps-script-code-block" class="bg-slate-950 p-3 rounded-lg overflow-x-auto text-[11px] font-mono text-emerald-300 max-h-52 select-all">function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : 'getAll';
+  
+  var configSheet = ss.getSheetByName('CauHinh');
+  var config = {};
+  if (configSheet && configSheet.getLastRow() >= 2) {
+    var cfgData = configSheet.getRange(2, 1, configSheet.getLastRow() - 1, 2).getValues();
+    cfgData.forEach(function(row) {
+      if (row[0]) config[row[0]] = row[1];
+    });
+  }
+
+  var dataSheet = ss.getSheetByName('DuLieuBanHang');
+  var salesData = [];
+  if (dataSheet && dataSheet.getLastRow() >= 2) {
+    var rows = dataSheet.getDataRange().getValues();
+    var headers = rows[0];
+    for (var i = 1; i < rows.length; i++) {
+      var obj = {};
+      for (var j = 0; j < headers.length; j++) {
+        obj[headers[j]] = rows[i][j];
+      }
+      salesData.push(obj);
+    }
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({
+    status: 'success',
+    config: config,
+    salesData: salesData
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    var payload = JSON.parse(e.postData.contents);
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    // 1. Lưu cấu hình đơn vị vào sheet CauHinh
+    if (payload.config) {
+      var configSheet = ss.getSheetByName('CauHinh') || ss.insertSheet('CauHinh');
+      configSheet.clear();
+      configSheet.appendRow(['ThamSo', 'GiaTri']);
+      var cfg = payload.config;
+      Object.keys(cfg).forEach(function(key) {
+        configSheet.appendRow([key, cfg[key]]);
+      });
+    }
+
+    // 2. Lưu dữ liệu bán hàng vào sheet DuLieuBanHang
+    if (payload.salesData && Array.isArray(payload.salesData)) {
+      var dataSheet = ss.getSheetByName('DuLieuBanHang') || ss.insertSheet('DuLieuBanHang');
+      dataSheet.clear();
+      var headers = ['date', 'invoiceNo', 'channel', 'staff', 'productCode', 'productName', 'category', 'customer', 'quantity', 'price', 'revenue', 'cost', 'profit'];
+      dataSheet.appendRow(headers);
+      
+      if (payload.salesData.length > 0) {
+        var rows = payload.salesData.map(function(item) {
+          return headers.map(function(h) { return item[h] !== undefined ? item[h] : ''; });
+        });
+        dataSheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+      }
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'success',
+      message: 'Đã đồng bộ dữ liệu lên Google Sheets thành công!'
+    })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      message: err.toString()
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+}</pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2.5">
+                <button onclick="closeConfigModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                    Hủy bỏ
+                </button>
+                <button onclick="saveConfiguration()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-sm transition cursor-pointer">
+                    <i data-lucide="save" class="w-4 h-4"></i>
+                    <span>Lưu Cấu Hình</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL ÁNH XẠ CỘT EXCEL ==================== -->
+    <div id="mapping-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden my-8">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="columns-3" class="w-5 h-5 text-emerald-400"></i>
+                    <h3 class="text-base font-bold">Ánh Xạ Cột Dữ Liệu Excel</h3>
+                </div>
+                <button onclick="closeMappingModal()" class="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 max-h-[70vh] overflow-y-auto">
+                <p class="text-xs text-slate-600 mb-4">Hệ thống đã tự động nhận diện các cột từ tệp Excel của bạn. Vui lòng kiểm tra hoặc điều chỉnh lại nếu cần thiết:</p>
+                <div id="mapping-fields-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2.5">
+                <button onclick="closeMappingModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-200 cursor-pointer">Hủy</button>
+                <button onclick="confirmExcelMapping()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">Nạp Dữ Liệu Báo Cáo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL PHÓNG TO BIỂU ĐỒ TOÀN MÀN HÌNH ==================== -->
+    <div id="expand-chart-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-6xl h-[88vh] flex flex-col overflow-hidden">
+            <!-- Header Modal -->
+            <div class="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-blue-600/30 border border-blue-400/40 flex items-center justify-center text-blue-300">
+                        <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 id="expand-modal-title" class="text-sm sm:text-base font-bold">Chi Tiết Biểu Đồ</h3>
+                        <p id="expand-modal-subtitle" class="text-[11px] text-slate-300">Chế độ xem toàn màn hình sắc nét</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <label class="text-xs text-slate-300 hidden sm:inline">Đổi mẫu biểu đồ:</label>
+                    <select id="expand-modal-type-select" onchange="onExpandModalTypeChange(this.value)" class="px-3 py-1.5 text-xs font-semibold bg-slate-800 text-white border border-slate-600 rounded-lg outline-none cursor-pointer">
+                        <!-- Render động các tùy chọn của biểu đồ đang mở -->
+                    </select>
+                    <button onclick="closeExpandModal()" class="ml-2 p-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white transition cursor-pointer" title="Đóng toàn màn hình">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Body Modal -->
+            <div class="p-5 flex-1 flex flex-col overflow-hidden bg-slate-50/40">
+                <div id="expand-canvas-container" class="relative flex-1 w-full h-full bg-white rounded-xl border border-slate-200 p-4">
+                    <canvas id="chart-expanded"></canvas>
+                </div>
+                <div id="expand-treemap-container" class="hidden flex-1 w-full h-full bg-white rounded-xl border border-slate-200 p-4 grid grid-cols-12 gap-2 content-stretch overflow-y-auto"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+    <script>
+        // =========================================================================
+        // 1. KHỞI TẠO TRẠNG THÁI & CẤU HÌNH MẶC ĐỊNH
+        // =========================================================================
+        const STORAGE_CONFIG_KEY = 'sales_dashboard_unit_config_v1';
+        const STORAGE_DATA_KEY = 'sales_dashboard_records_v1';
+
+        let unitConfig = {
+            companyName: 'CÔNG TY CỔ PHẦN CÔNG NGHỆ & THƯƠNG MẠI MINH PHÁT',
+            taxCode: '0316892451',
+            phone: '028 7300 8899',
+            address: 'Tầng 12, Tòa nhà Viettel Complex, 285 Cách Mạng Tháng 8, Q.10, TP.HCM',
+            preparer: 'Nguyễn Thị Minh Anh',
+            accountant: 'Trần Văn Hoàng',
+            director: 'Lê Quốc Bảo',
+            webAppUrl: ''
+        };
+
+        let rawSalesData = [];      // Toàn bộ dữ liệu gốc
+        let filteredSalesData = []; // Dữ liệu sau khi lọc
+        let currentTableTab = 'channel';
+        let timeGrouping = 'day';
+        let productMetric = 'revenue';
+        let revenueTarget = 1500000000; // Mục tiêu doanh thu 1.5 tỷ mặc định
+        let currentPage = 1;
+        const rowsPerPage = 15;
+
+        // Trạng thái loại biểu đồ đang chọn cho từng thẻ
+        let chartTypes = {
+            trend: 'combo',
+            channel: 'doughnut',
+            staff: 'horizontal_bar',
+            product: 'horizontal_bar',
+            customer: 'horizontal_bar',
+            channelTime: 'stacked_bar',
+            marginTarget: 'margin_bar'
+        };
+
+        // Biến lưu trữ instance của các biểu đồ Chart.js
+        let charts = {
+            trend: null,
+            channel: null,
+            staff: null,
+            product: null,
+            customer: null,
+            channelTime: null,
+            marginTarget: null,
+            expanded: null
+        };
+
+        let currentExpandedKey = null;
+
+        // Biến tạm cho quá trình import Excel
+        let pendingExcelRows = [];
+        let pendingExcelHeaders = [];
+
+        // =========================================================================
+        // 2. DỮ LIỆU DEMO THỰC TẾ (36 GIAO DỊCH BÁN HÀNG)
+        // =========================================================================
+        const DEMO_SALES_DATA = [
+            { date: '2026-11-02', invoiceNo: 'HD00101', channel: 'B2B Doanh nghiệp', staff: 'Nguyễn Văn Hùng', productCode: 'SP01', productName: 'Laptop Dell Latitude 5440', category: 'Máy tính xách tay', customer: 'Công ty TNHH Giải Pháp Số Á Châu', quantity: 5, price: 22500000, revenue: 112500000, cost: 92500000, profit: 20000000 },
+            { date: '2026-11-03', invoiceNo: 'HD00102', channel: 'Cửa hàng (Showroom)', staff: 'Trần Thị Thu Hà', productCode: 'SP02', productName: 'Màn hình LG UltraWide 29"', category: 'Màn hình', customer: 'Anh Phạm Minh Tuấn', quantity: 2, price: 6200000, revenue: 12400000, cost: 9800000, profit: 2600000 },
+            { date: '2026-11-04', invoiceNo: 'HD00103', channel: 'Online (Website/App)', staff: 'Lê Hoàng Nam', productCode: 'SP03', productName: 'Bàn phím cơ Keychron K2 Pro', category: 'Phụ kiện', customer: 'Chị Vũ Ngọc Mai', quantity: 4, price: 2350000, revenue: 9400000, cost: 6800000, profit: 2600000 },
+            { date: '2026-11-05', invoiceNo: 'HD00104', channel: 'Sàn TMĐT (Shopee/Lazada)', staff: 'Phạm Thị Lan Anh', productCode: 'SP04', productName: 'Chuột không dây Logitech MX Master 3S', category: 'Phụ kiện', customer: 'Khách lẻ Sàn TMĐT', quantity: 12, price: 2150000, revenue: 25800000, cost: 19200000, profit: 6600000 },
+            { date: '2026-11-06', invoiceNo: 'HD00105', channel: 'Đại lý Phân phối', staff: 'Nguyễn Văn Hùng', productCode: 'SP05', productName: 'Máy in Laser HP LaserJet Pro M404dn', category: 'Thiết bị văn phòng', customer: 'Đại lý Tin Học Sao Việt', quantity: 6, price: 7800000, revenue: 46800000, cost: 38400000, profit: 8400000 },
+            { date: '2026-11-08', invoiceNo: 'HD00106', channel: 'Cửa hàng (Showroom)', staff: 'Trần Thị Thu Hà', productCode: 'SP06', productName: 'MacBook Air M3 13 inch 16GB', category: 'Máy tính xách tay', customer: 'Chị Đặng Thanh Thảo', quantity: 2, price: 31900000, revenue: 63800000, cost: 55000000, profit: 8800000 },
+            { date: '2026-11-09', invoiceNo: 'HD00107', channel: 'Online (Website/App)', staff: 'Lê Hoàng Nam', productCode: 'SP07', productName: 'Tai nghe Sony WH-1000XM5', category: 'Âm thanh', customer: 'Anh Ngô Quốc Khánh', quantity: 3, price: 7490000, revenue: 22470000, cost: 17700000, profit: 4770000 },
+            { date: '2026-11-10', invoiceNo: 'HD00108', channel: 'B2B Doanh nghiệp', staff: 'Đỗ Minh Quân', productCode: 'SP08', productName: 'Bộ lưu điện APC Smart-UPS 1500VA', category: 'Thiết bị mạng & Nguồn', customer: 'Ngân hàng TMCP Phương Đông - CN Q1', quantity: 4, price: 11500000, revenue: 46000000, cost: 36800000, profit: 9200000 },
+            { date: '2026-11-12', invoiceNo: 'HD00109', channel: 'Đại lý Phân phối', staff: 'Nguyễn Văn Hùng', productCode: 'SP09', productName: 'Router Wifi 6 Asus RT-AX86U Pro', category: 'Thiết bị mạng & Nguồn', customer: 'Công ty Viễn Thông Tân Kỷ Nguyên', quantity: 8, price: 5400000, revenue: 43200000, cost: 34400000, profit: 8800000 },
+            { date: '2026-11-14', invoiceNo: 'HD00110', channel: 'Sàn TMĐT (Shopee/Lazada)', staff: 'Phạm Thị Lan Anh', productCode: 'SP10', productName: 'Ổ cứng SSD Samsung 990 Pro 1TB', category: 'Linh kiện lưu trữ', customer: 'Khách lẻ Sàn TMĐT', quantity: 15, price: 2650000, revenue: 39750000, cost: 30750000, profit: 9000000 },
+            { date: '2026-11-15', invoiceNo: 'HD00111', channel: 'Cửa hàng (Showroom)', staff: 'Trần Thị Thu Hà', productCode: 'SP01', productName: 'Laptop Dell Latitude 5440', category: 'Máy tính xách tay', customer: 'Anh Bùi Đức Thắng', quantity: 1, price: 22900000, revenue: 22900000, cost: 18500000, profit: 4400000 },
+            { date: '2026-11-17', invoiceNo: 'HD00112', channel: 'B2B Doanh nghiệp', staff: 'Đỗ Minh Quân', productCode: 'SP02', productName: 'Màn hình LG UltraWide 29"', category: 'Màn hình', customer: 'Công ty TNHH Kiến Trúc Không Gian Xanh', quantity: 10, price: 5950000, revenue: 59500000, cost: 49000000, profit: 10500000 },
+            { date: '2026-11-19', invoiceNo: 'HD00113', channel: 'Online (Website/App)', staff: 'Lê Hoàng Nam', productCode: 'SP11', productName: 'Webcam Logitech Brio 4K Pro', category: 'Phụ kiện', customer: 'Trung tâm Anh ngữ Quốc tế Apollo', quantity: 5, price: 4200000, revenue: 21000000, cost: 1600000, profit: 5000000 },
+            { date: '2026-11-20', invoiceNo: 'HD00114', channel: 'Đại lý Phân phối', staff: 'Nguyễn Văn Hùng', productCode: 'SP06', productName: 'MacBook Air M3 13 inch 16GB', category: 'Máy tính xách tay', customer: 'Đại lý Tin Học Sao Việt', quantity: 4, price: 31200000, revenue: 124800000, cost: 110000000, profit: 14800000 },
+            { date: '2026-11-22', invoiceNo: 'HD00115', channel: 'Sàn TMĐT (Shopee/Lazada)', staff: 'Phạm Thị Lan Anh', productCode: 'SP03', productName: 'Bàn phím cơ Keychron K2 Pro', category: 'Phụ kiện', customer: 'Khách lẻ Sàn TMĐT', quantity: 10, price: 2290000, revenue: 22900000, cost: 17000000, profit: 5900000 },
+            { date: '2026-11-24', invoiceNo: 'HD00116', channel: 'Cửa hàng (Showroom)', staff: 'Trần Thị Thu Hà', productCode: 'SP12', productName: 'iPad Air M2 11 inch WiFi 128GB', category: 'Máy tính bảng', customer: 'Chị Hoàng Thị Bích Ngọc', quantity: 3, price: 16490000, revenue: 49470000, cost: 42300000, profit: 7170000 },
+            { date: '2026-11-26', invoiceNo: 'HD00117', channel: 'B2B Doanh nghiệp', staff: 'Đỗ Minh Quân', productCode: 'SP05', productName: 'Máy in Laser HP LaserJet Pro M404dn', category: 'Thiết bị văn phòng', customer: 'Công ty Cổ phần Logistics Toàn Cầu', quantity: 5, price: 7650000, revenue: 38250000, cost: 32000000, profit: 6250000 },
+            { date: '2026-11-28', invoiceNo: 'HD00118', channel: 'Online (Website/App)', staff: 'Lê Hoàng Nam', productCode: 'SP04', productName: 'Chuột không dây Logitech MX Master 3S', category: 'Phụ kiện', customer: 'Anh Trịnh Xuân Trường', quantity: 6, price: 2190000, revenue: 13140000, cost: 9600000, profit: 3540000 },
+            { date: '2026-12-01', invoiceNo: 'HD00119', channel: 'B2B Doanh nghiệp', staff: 'Nguyễn Văn Hùng', productCode: 'SP01', productName: 'Laptop Dell Latitude 5440', category: 'Máy tính xách tay', customer: 'Công ty TNHH Giải Pháp Số Á Châu', quantity: 8, price: 22200000, revenue: 177600000, cost: 148000000, profit: 29600000 },
+            { date: '2026-12-02', invoiceNo: 'HD00120', channel: 'Sàn TMĐT (Shopee/Lazada)', staff: 'Phạm Thị Lan Anh', productCode: 'SP07', productName: 'Tai nghe Sony WH-1000XM5', category: 'Âm thanh', customer: 'Khách lẻ Sàn TMĐT', quantity: 7, price: 7290000, revenue: 51030000, cost: 41300000, profit: 9730000 },
+            { date: '2026-12-04', invoiceNo: 'HD00121', channel: 'Cửa hàng (Showroom)', staff: 'Trần Thị Thu Hà', productCode: 'SP06', productName: 'MacBook Air M3 13 inch 16GB', category: 'Máy tính xách tay', customer: 'Anh Lý Gia Huy', quantity: 2, price: 31800000, revenue: 63600000, cost: 55000000, profit: 8600000 },
+            { date: '2026-12-05', invoiceNo: 'HD00122', channel: 'Đại lý Phân phối', staff: 'Đỗ Minh Quân', productCode: 'SP10', productName: 'Ổ cứng SSD Samsung 990 Pro 1TB', category: 'Linh kiện lưu trữ', customer: 'Công ty Viễn Thông Tân Kỷ Nguyên', quantity: 20, price: 2550000, revenue: 51000000, cost: 41000000, profit: 10000000 },
+            { date: '2026-12-07', invoiceNo: 'HD00123', channel: 'Online (Website/App)', staff: 'Lê Hoàng Nam', productCode: 'SP12', productName: 'iPad Air M2 11 inch WiFi 128GB', category: 'Máy tính bảng', customer: 'Chị Phan Quỳnh Như', quantity: 4, price: 16290000, revenue: 65160000, cost: 56400000, profit: 8760000 },
+            { date: '2026-12-09', invoiceNo: 'HD00124', channel: 'B2B Doanh nghiệp', staff: 'Đỗ Minh Quân', productCode: 'SP08', productName: 'Bộ lưu điện APC Smart-UPS 1500VA', category: 'Thiết bị mạng & Nguồn', customer: 'Bệnh viện Đa khoa Quốc tế Hoàn Mỹ', quantity: 6, price: 11200000, revenue: 67200000, cost: 55200000, profit: 12000000 },
+            { date: '2026-12-10', invoiceNo: 'HD00125', channel: 'Cửa hàng (Showroom)', staff: 'Trần Thị Thu Hà', productCode: 'SP02', productName: 'Màn hình LG UltraWide 29"', category: 'Màn hình', customer: 'Anh Võ Thành Công', quantity: 3, price: 6150000, revenue: 18450000, cost: 14700000, profit: 3750000 },
+            { date: '2026-12-11', invoiceNo: 'HD00126', channel: 'Sàn TMĐT (Shopee/Lazada)', staff: 'Phạm Thị Lan Anh', productCode: 'SP04', productName: 'Chuột không dây Logitech MX Master 3S', category: 'Phụ kiện', customer: 'Khách lẻ Sàn TMĐT', quantity: 18, price: 2100000, revenue: 37800000, cost: 28800000, profit: 9000000 },
+            { date: '2026-12-12', invoiceNo: 'HD00127', channel: 'Đại lý Phân phối', staff: 'Nguyễn Văn Hùng', productCode: 'SP09', productName: 'Router Wifi 6 Asus RT-AX86U Pro', category: 'Thiết bị mạng & Nguồn', customer: 'Đại lý Tin Học Sao Việt', quantity: 10, price: 5300000, revenue: 53000000, cost: 43000000, profit: 10000000 },
+            { date: '2026-12-13', invoiceNo: 'HD00128', channel: 'Online (Website/App)', staff: 'Lê Hoàng Nam', productCode: 'SP01', productName: 'Laptop Dell Latitude 5440', category: 'Máy tính xách tay', customer: 'Công ty TNHH Truyền Thông Sáng Tạo', quantity: 3, price: 22600000, revenue: 67800000, cost: 55500000, profit: 12300000 },
+            { date: '2026-12-14', invoiceNo: 'HD00129', channel: 'B2B Doanh nghiệp', staff: 'Nguyễn Văn Hùng', productCode: 'SP06', productName: 'MacBook Air M3 13 inch 16GB', category: 'Máy tính xách tay', customer: 'Công ty Cổ phần Logistics Toàn Cầu', quantity: 5, price: 31500000, revenue: 157500000, cost: 137500000, profit: 20000000 },
+            { date: '2026-12-14', invoiceNo: 'HD00130', channel: 'Cửa hàng (Showroom)', staff: 'Trần Thị Thu Hà', productCode: 'SP11', productName: 'Webcam Logitech Brio 4K Pro', category: 'Phụ kiện', customer: 'Anh Đinh Hoàng Phúc', quantity: 4, price: 4250000, revenue: 17000000, cost: 12800000, profit: 4200000 }
+        ];
+
+        // =========================================================================
+        // 3. KHỞI CHẠY ỨNG DỤNG KHI TẢI TRANG
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            setupDragAndDrop();
+            loadSavedConfig();
+            loadSavedOrDemoData();
+            updatePrintDate();
+        });
+
+        // Định dạng tiền tệ VNĐ
+        function formatCurrency(num) {
+            const val = Number(num) || 0;
+            return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(val);
+        }
+
+        // Định dạng số nguyên
+        function formatNumber(num) {
+            const val = Number(num) || 0;
+            return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(val);
+        }
+
+        // Hiển thị thông báo Toast
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-emerald-900 text-white border-emerald-700',
+                error: 'bg-rose-900 text-white border-rose-700',
+                warning: 'bg-amber-900 text-white border-amber-700',
+                info: 'bg-slate-900 text-white border-slate-700'
+            };
+            const icons = {
+                success: 'check-circle-2',
+                error: 'alert-circle',
+                warning: 'alert-triangle',
+                info: 'info'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i>
+                <span class="flex-1">${message}</span>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons({ root: toast });
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3800);
+        }
+
+        // =========================================================================
+        // 4. QUẢN LÝ CẤU HÌNH ĐƠN VỊ & GOOGLE SHEETS
+        // =========================================================================
+        function loadSavedConfig() {
+            try {
+                const saved = localStorage.getItem(STORAGE_CONFIG_KEY);
+                if (saved) {
+                    unitConfig = { ...unitConfig, ...JSON.parse(saved) };
+                }
+            } catch (e) {
+                console.error('Lỗi đọc cấu hình:', e);
+            }
+            applyConfigToUI();
+        }
+
+        function applyConfigToUI() {
+            document.getElementById('display-company-name').textContent = unitConfig.companyName || 'CHƯA CẤU HÌNH TÊN ĐƠN VỊ';
+            document.getElementById('display-tax-code').textContent = unitConfig.taxCode || '---';
+            document.getElementById('display-phone').textContent = unitConfig.phone || '---';
+            document.getElementById('display-address').textContent = unitConfig.address || '---';
+            
+            document.getElementById('print-preparer-name').textContent = unitConfig.preparer || '';
+            document.getElementById('print-accountant-name').textContent = unitConfig.accountant || '';
+            document.getElementById('print-director-name').textContent = unitConfig.director || '';
+
+            const badge = document.getElementById('header-sync-badge');
+            if (unitConfig.webAppUrl && unitConfig.webAppUrl.trim().startsWith('http')) {
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Đã kết nối Google Sheets`;
+                badge.className = 'no-print inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-950/80 text-emerald-300 border border-emerald-700/60';
+            } else {
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Chế độ cục bộ (Chưa kết nối Sheets)`;
+                badge.className = 'no-print inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700';
+            }
+        }
+
+        function openConfigModal() {
+            document.getElementById('cfg-company-name').value = unitConfig.companyName || '';
+            document.getElementById('cfg-tax-code').value = unitConfig.taxCode || '';
+            document.getElementById('cfg-phone').value = unitConfig.phone || '';
+            document.getElementById('cfg-address').value = unitConfig.address || '';
+            document.getElementById('cfg-preparer').value = unitConfig.preparer || '';
+            document.getElementById('cfg-accountant').value = unitConfig.accountant || '';
+            document.getElementById('cfg-director').value = unitConfig.director || '';
+            document.getElementById('cfg-webapp-url').value = unitConfig.webAppUrl || '';
+            document.getElementById('config-modal').classList.remove('hidden');
+        }
+
+        function closeConfigModal() {
+            document.getElementById('config-modal').classList.add('hidden');
+        }
+
+        function toggleAppsScriptGuide() {
+            document.getElementById('apps-script-guide').classList.toggle('hidden');
+        }
+
+        function copyAppsScriptCode() {
+            const codeText = document.getElementById('apps-script-code-block').innerText;
+            const textarea = document.createElement('textarea');
+            textarea.value = codeText;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast('Đã sao chép mã Code.gs vào bộ nhớ tạm!', 'success');
+        }
+
+        async function saveConfiguration() {
+            const name = document.getElementById('cfg-company-name').value.trim();
+            if (!name) {
+                showToast('Vui lòng nhập Tên đơn vị / Công ty!', 'warning');
+                return;
+            }
+
+            unitConfig = {
+                companyName: name,
+                taxCode: document.getElementById('cfg-tax-code').value.trim(),
+                phone: document.getElementById('cfg-phone').value.trim(),
+                address: document.getElementById('cfg-address').value.trim(),
+                preparer: document.getElementById('cfg-preparer').value.trim(),
+                accountant: document.getElementById('cfg-accountant').value.trim(),
+                director: document.getElementById('cfg-director').value.trim(),
+                webAppUrl: document.getElementById('cfg-webapp-url').value.trim()
+            };
+
+            localStorage.setItem(STORAGE_CONFIG_KEY, JSON.stringify(unitConfig));
+            applyConfigToUI();
+            closeConfigModal();
+            showToast('Đã lưu cấu hình thông tin đơn vị!', 'success');
+
+            // Nếu có Web App URL thì gửi cấu hình lên Google Sheets ngay
+            if (unitConfig.webAppUrl && unitConfig.webAppUrl.startsWith('http')) {
+                await postToGoogleSheets({ config: unitConfig }, 'Đã đồng bộ cấu hình đơn vị lên Google Sheets!');
+            }
+        }
+
+        // Đồng bộ đẩy dữ liệu lên Google Sheets
+        async function syncPushToSheets() {
+            if (!unitConfig.webAppUrl || !unitConfig.webAppUrl.startsWith('http')) {
+                showToast('Vui lòng nhập Google Apps Script Web App URL trong mục Cấu hình trước!', 'warning');
+                openConfigModal();
+                return;
+            }
+            await postToGoogleSheets({
+                config: unitConfig,
+                salesData: rawSalesData
+            }, `Đã lưu cấu hình và ${rawSalesData.length} dòng báo cáo lên Google Sheets!`);
+        }
+
+        async function postToGoogleSheets(payload, successMsg) {
+            const btn = document.getElementById('btn-sync-push');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Đang đồng bộ...</span>`;
+            lucide.createIcons({ root: btn });
+
+            try {
+                // Sử dụng mode no-cors hoặc text/plain để tránh lỗi preflight CORS của Google Apps Script
+                const response = await fetch(unitConfig.webAppUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+                
+                // Thử đọc phản hồi JSON nếu CORS cho phép
+                try {
+                    const resJson = await response.json();
+                    if (resJson.status === 'error') {
+                        throw new Error(resJson.message);
+                    }
+                } catch (_) {
+                    // Bỏ qua lỗi parse nếu Apps Script trả về opaque response
+                }
+
+                showToast(successMsg, 'success');
+            } catch (err) {
+                console.error('Lỗi đồng bộ Google Sheets:', err);
+                showToast('Lỗi kết nối Google Sheets: ' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                lucide.createIcons({ root: btn });
+            }
+        }
+
+        // Tải cấu hình và dữ liệu từ Google Sheets về
+        async function syncPullFromSheets() {
+            if (!unitConfig.webAppUrl || !unitConfig.webAppUrl.startsWith('http')) {
+                showToast('Vui lòng nhập Google Apps Script Web App URL trong mục Cấu hình trước!', 'warning');
+                openConfigModal();
+                return;
+            }
+
+            const btn = document.getElementById('btn-sync-pull');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Đang tải...</span>`;
+            lucide.createIcons({ root: btn });
+
+            try {
+                const url = `${unitConfig.webAppUrl}${unitConfig.webAppUrl.includes('?') ? '&' : '?'}action=getAll&t=${Date.now()}`;
+                const response = await fetch(url);
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    if (result.config && Object.keys(result.config).length > 0) {
+                        unitConfig = { ...unitConfig, ...result.config };
+                        localStorage.setItem(STORAGE_CONFIG_KEY, JSON.stringify(unitConfig));
+                        applyConfigToUI();
+                    }
+
+                    if (Array.isArray(result.salesData) && result.salesData.length > 0) {
+                        rawSalesData = result.salesData.map(normalizeRecord);
+                        localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(rawSalesData));
+                        initializeDataDashboard();
+                        showToast(`Đã tải thành công ${rawSalesData.length} dòng dữ liệu từ Google Sheets!`, 'success');
+                    } else {
+                        showToast('Đã đồng bộ cấu hình, nhưng tab DuLieuBanHang trên Sheets hiện đang trống.', 'info');
+                    }
+                } else {
+                    throw new Error(result.message || 'Phản hồi không hợp lệ từ Web App');
+                }
+            } catch (err) {
+                console.error('Lỗi tải từ Google Sheets:', err);
+                showToast('Không thể tải dữ liệu từ Google Sheets. Kiểm tra lại URL hoặc quyền truy cập Web App.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+                lucide.createIcons({ root: btn });
+            }
+        }
+
+        function updatePrintDate() {
+            const now = new Date();
+            document.getElementById('print-date-string').textContent = 
+                `Ngày ${String(now.getDate()).padStart(2, '0')} tháng ${String(now.getMonth() + 1).padStart(2, '0')} năm ${now.getFullYear()}`;
+        }
+
+        function loadSavedOrDemoData() {
+            try {
+                const saved = localStorage.getItem(STORAGE_DATA_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        rawSalesData = parsed.map(normalizeRecord);
+                        initializeDataDashboard();
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.error('Lỗi đọc dữ liệu cục bộ:', e);
+            }
+            loadDemoData(false);
+        }
+
+        function loadDemoData(notify = true) {
+            rawSalesData = DEMO_SALES_DATA.map(normalizeRecord);
+            localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(rawSalesData));
+            initializeDataDashboard();
+            if (notify) {
+                showToast('Đã khôi phục bộ dữ liệu mẫu mặc định (30 giao dịch)!', 'info');
+            }
+        }
+
+        // =========================================================================
+        // 8. HỆ THỐNG 7 BIỂU ĐỒ TRỰC QUAN ĐA MẪU & CHẾ ĐỘ PHÓNG TO
+        // =========================================================================
+        const CHART_PALETTE = [
+            '#2563eb', '#10b981', '#f59e0b', '#6366f1', '#ec4899',
+            '#06b6d4', '#8b5cf6', '#f97316', '#14b8a6', '#e11d48'
+        ];
+
+        const CHART_PALETTE_ALPHA = [
+            'rgba(37, 99, 235, 0.78)', 'rgba(16, 185, 129, 0.78)', 'rgba(245, 158, 11, 0.78)',
+            'rgba(99, 102, 241, 0.78)', 'rgba(236, 72, 153, 0.78)', 'rgba(6, 182, 212, 0.78)',
+            'rgba(139, 92, 246, 0.78)', 'rgba(249, 115, 22, 0.78)', 'rgba(20, 184, 166, 0.78)',
+            'rgba(225, 29, 72, 0.78)'
+        ];
+
+        // Chuyển đổi chế độ bố cục Dashboard
+        function setDashboardLayout(mode) {
+            document.querySelectorAll('.layout-btn').forEach(btn => {
+                btn.className = 'layout-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+            });
+            document.getElementById(`layout-btn-${mode}`).className =
+                'layout-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-700 shadow-sm transition cursor-pointer';
+
+            const row1 = document.getElementById('chart-row-1');
+            const row2 = document.getElementById('chart-row-2');
+            const row3 = document.getElementById('chart-row-3');
+
+            const cardTrend = document.getElementById('card-chart-trend');
+            const cardChannel = document.getElementById('card-chart-channel');
+            const cardStaff = document.getElementById('card-chart-staff');
+            const cardProduct = document.getElementById('card-chart-product');
+            const cardCustomer = document.getElementById('card-chart-customer');
+            const cardChannelTime = document.getElementById('card-chart-channel-time');
+            const cardMarginTarget = document.getElementById('card-chart-margin-target');
+
+            // Reset mặc định hiện tất cả
+            [row1, row2, row3, cardTrend, cardChannel, cardStaff, cardProduct, cardCustomer, cardChannelTime, cardMarginTarget]
+                .forEach(el => el.classList.remove('hidden'));
+
+            if (mode === 'executive') {
+                // Tổng quan điều hành: Biểu đồ 1, 2, 7 (Gauge mục tiêu)
+                row2.classList.add('hidden');
+                cardChannelTime.classList.add('hidden');
+                cardMarginTarget.classList.remove('lg:col-span-6');
+                cardMarginTarget.classList.add('lg:col-span-12');
+                if (chartTypes.marginTarget !== 'gauge_target') {
+                    document.getElementById('type-chart-marginTarget').value = 'gauge_target';
+                    changeChartType('marginTarget', 'gauge_target');
+                }
+            } else if (mode === 'pareto') {
+                // Phân tích Pareto & Tương quan: Biểu đồ 4 (Treemap), 5 (Pareto), 7 (Bubble)
+                row1.classList.add('hidden');
+                cardStaff.classList.add('hidden');
+                cardChannelTime.classList.add('hidden');
+                cardMarginTarget.classList.remove('lg:col-span-6');
+                cardMarginTarget.classList.add('lg:col-span-12');
+                row2.classList.remove('lg:grid-cols-3');
+                row2.classList.add('lg:grid-cols-2');
+
+                document.getElementById('type-chart-product').value = 'treemap';
+                changeChartType('product', 'treemap');
+                document.getElementById('type-chart-customer').value = 'pareto';
+                changeChartType('customer', 'pareto');
+                document.getElementById('type-chart-marginTarget').value = 'bubble_product';
+                changeChartType('marginTarget', 'bubble_product');
+            } else if (mode === 'team_channel') {
+                // So sánh Nhân viên & Kênh: Biểu đồ 2, 3 (Radar/Grouped), 6 (Stacked Channel Time)
+                cardTrend.classList.add('hidden');
+                cardChannel.classList.remove('lg:col-span-4');
+                cardChannel.classList.add('lg:col-span-12');
+                cardProduct.classList.add('hidden');
+                cardCustomer.classList.add('hidden');
+                row2.classList.remove('lg:grid-cols-3');
+                row2.classList.add('lg:grid-cols-1');
+                cardMarginTarget.classList.add('hidden');
+                cardChannelTime.classList.remove('lg:col-span-6');
+                cardChannelTime.classList.add('lg:col-span-12');
+
+                document.getElementById('type-chart-staff').value = 'grouped_bar';
+                changeChartType('staff', 'grouped_bar');
+            } else {
+                // Khôi phục lưới chuẩn cho 'all'
+                cardChannel.classList.remove('lg:col-span-12');
+                cardChannel.classList.add('lg:col-span-4');
+                row2.classList.remove('lg:grid-cols-2', 'lg:grid-cols-1');
+                row2.classList.add('lg:grid-cols-3');
+                cardChannelTime.classList.remove('lg:col-span-12');
+                cardChannelTime.classList.add('lg:col-span-6');
+                cardMarginTarget.classList.remove('lg:col-span-12');
+                cardMarginTarget.classList.add('lg:col-span-6');
+            }
+        }
+
+        // Chuyển đổi loại biểu đồ trên từng thẻ
+        function changeChartType(chartKey, newType) {
+            chartTypes[chartKey] = newType;
+            const renderMap = {
+                trend: renderTrendChart,
+                channel: renderChannelChart,
+                staff: renderStaffChart,
+                product: renderProductChart,
+                customer: renderCustomerChart,
+                channelTime: renderChannelTimeChart,
+                marginTarget: renderMarginTargetChart
+            };
+            if (renderMap[chartKey]) {
+                renderMap[chartKey]();
+            }
+        }
+
+        function setTimeGrouping(mode) {
+            timeGrouping = mode;
+            ['day', 'week', 'month'].forEach(m => {
+                document.getElementById(`btn-time-${m}`).className = m === mode
+                    ? 'px-2 py-1 rounded-md bg-white text-blue-700 shadow-sm font-semibold cursor-pointer'
+                    : 'px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer';
+            });
+            renderTrendChart();
+            renderChannelTimeChart();
+        }
+
+        function setProductMetric(metric) {
+            productMetric = metric;
+            document.getElementById('btn-prod-rev').className = metric === 'revenue'
+                ? 'px-2 py-0.5 rounded-md bg-white text-blue-700 shadow-sm font-semibold cursor-pointer'
+                : 'px-2 py-0.5 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer';
+            document.getElementById('btn-prod-qty').className = metric === 'quantity'
+                ? 'px-2 py-0.5 rounded-md bg-white text-blue-700 shadow-sm font-semibold cursor-pointer'
+                : 'px-2 py-0.5 rounded-md text-slate-600 hover:text-slate-900 cursor-pointer';
+            renderProductChart();
+        }
+
+        function updateRevenueTarget(val) {
+            const num = parseNumberSafe(val);
+            if (num > 0) {
+                revenueTarget = num;
+                renderMarginTargetChart();
+                if (currentExpandedKey === 'marginTarget') {
+                    renderExpandedChart();
+                }
+            }
+        }
+
+        function renderAllCharts() {
+            renderTrendChart();
+            renderChannelChart();
+            renderStaffChart();
+            renderProductChart();
+            renderCustomerChart();
+            renderChannelTimeChart();
+            renderMarginTargetChart();
+            if (currentExpandedKey) {
+                renderExpandedChart();
+            }
+        }
+
+        // Helper nhóm khóa thời gian (Ngày / Tuần / Tháng)
+        function getTimeBucket(isoDate) {
+            if (!isoDate) return { key: '0000-00-00', label: 'N/A' };
+            if (timeGrouping === 'month') {
+                const key = isoDate.slice(0, 7);
+                const [y, m] = key.split('-');
+                return { key, label: `T${m}/${y}` };
+            }
+            if (timeGrouping === 'week') {
+                const d = new Date(isoDate + 'T00:00:00');
+                const day = d.getDay() || 7;
+                d.setDate(d.getDate() - day + 1); // Thứ 2 đầu tuần
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const dd = String(d.getDate()).padStart(2, '0');
+                const key = `${y}-${m}-${dd}`;
+                return { key, label: `Tuần ${dd}/${m}` };
+            }
+            const [y, m, d] = isoDate.split('-');
+            return { key: isoDate, label: `${d}/${m}` };
+        }
+
+        // -------------------------------------------------------------------------
+        // BIỂU ĐỒ 1: XU HƯỚNG DOANH THU & LỢI NHUẬN (4 MẪU)
+        // -------------------------------------------------------------------------
+        function getTrendChartConfig() {
+            const grouped = {};
+            filteredSalesData.forEach(r => {
+                const b = getTimeBucket(r.date);
+                if (!grouped[b.key]) grouped[b.key] = { label: b.label, revenue: 0, profit: 0, cost: 0 };
+                grouped[b.key].revenue += r.revenue;
+                grouped[b.key].profit += r.profit;
+                grouped[b.key].cost += Math.max(0, r.revenue - r.profit);
+            });
+
+            const sortedKeys = Object.keys(grouped).sort();
+            const labels = sortedKeys.map(k => grouped[k].label);
+            const revData = sortedKeys.map(k => grouped[k].revenue);
+            const profitData = sortedKeys.map(k => grouped[k].profit);
+            const costData = sortedKeys.map(k => grouped[k].cost);
+
+            const mode = chartTypes.trend;
+            let datasets = [];
+            let stacked = false;
+
+            if (mode === 'line_area') {
+                datasets = [
+                    {
+                        type: 'line',
+                        label: 'Doanh thu',
+                        data: revData,
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37, 99, 235, 0.14)',
+                        fill: true,
+                        borderWidth: 2.5,
+                        tension: 0.35,
+                        pointRadius: 4
+                    },
+                    {
+                        type: 'line',
+                        label: 'Lợi nhuận gộp',
+                        data: profitData,
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.18)',
+                        fill: true,
+                        borderWidth: 2.5,
+                        tension: 0.35,
+                        pointRadius: 4
+                    }
+                ];
+            } else if (mode === 'stacked_bar') {
+                stacked = true;
+                datasets = [
+                    {
+                        type: 'bar',
+                        label: 'Chi phí / Giá vốn',
+                        data: costData,
+                        backgroundColor: 'rgba(148, 163, 184, 0.75)',
+                        borderRadius: 4,
+                        maxBarThickness: 34
+                    },
+                    {
+                        type: 'bar',
+                        label: 'Lợi nhuận gộp',
+                        data: profitData,
+                        backgroundColor: '#10b981',
+                        borderRadius: 4,
+                        maxBarThickness: 34
+                    }
+                ];
+            } else if (mode === 'stacked_area') {
+                stacked = true;
+                datasets = [
+                    {
+                        type: 'line',
+                        label: 'Lợi nhuận gộp',
+                        data: profitData,
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.45)',
+                        fill: true,
+                        tension: 0.35
+                    },
+                    {
+                        type: 'line',
+                        label: 'Chi phí / Giá vốn',
+                        data: costData,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.3)',
+                        fill: true,
+                        tension: 0.35
+                    }
+                ];
+            } else {
+                // Mặc định: combo
+                datasets = [
+                    {
+                        type: 'line',
+                        label: 'Lợi nhuận gộp',
+                        data: profitData,
+                        borderColor: '#10b981',
+                        backgroundColor: '#10b981',
+                        borderWidth: 2.5,
+                        tension: 0.35,
+                        pointRadius: 3.5,
+                        yAxisID: 'y'
+                    },
+                    {
+                        type: 'bar',
+                        label: 'Doanh thu',
+                        data: revData,
+                        backgroundColor: 'rgba(37, 99, 235, 0.82)',
+                        hoverBackgroundColor: '#1d4ed8',
+                        borderRadius: 6,
+                        maxBarThickness: 32,
+                        yAxisID: 'y'
+                    }
+                ];
+            }
+
+            return {
+                type: 'bar',
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { family: 'Inter', size: 12 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { stacked, grid: { display: false }, ticks: { font: { family: 'Inter', size: 11 } } },
+                        y: {
+                            stacked,
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { family: 'Inter', size: 11 },
+                                callback: (v) => v >= 1000000 ? `${(v / 1000000).toFixed(0)} Tr` : formatNumber(v)
+                            }
+                        }
+                    }
+                }
+            };
+        }
+
+        function renderTrendChart() {
+            if (charts.trend) charts.trend.destroy();
+            const ctx = document.getElementById('chart-trend').getContext('2d');
+            charts.trend = new Chart(ctx, getTrendChartConfig());
+        }
+
+        // -------------------------------------------------------------------------
+        // BIỂU ĐỒ 2: KÊNH BÁN HÀNG (4 MẪU: DOUGHNUT, PIE, BAR, POLAR AREA)
+        // -------------------------------------------------------------------------
+        function getChannelChartConfig() {
+            const agg = aggregateByField('channel');
+            const totalRev = agg.reduce((s, x) => s + x.revenue, 0);
+            const mode = chartTypes.channel;
+
+            const isCircular = ['doughnut', 'pie', 'polarArea'].includes(mode);
+
+            return {
+                type: mode,
+                data: {
+                    labels: agg.map(x => x.name),
+                    datasets: [{
+                        label: 'Doanh thu',
+                        data: agg.map(x => x.revenue),
+                        backgroundColor: mode === 'polarArea' ? CHART_PALETTE_ALPHA : CHART_PALETTE,
+                        borderWidth: isCircular ? 2 : 0,
+                        borderColor: '#ffffff',
+                        borderRadius: mode === 'bar' ? 6 : 0,
+                        maxBarThickness: 38
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: mode === 'doughnut' ? '62%' : 0,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => {
+                                    const val = mode === 'bar' ? ctx.parsed.y : (ctx.parsed.r ?? ctx.parsed);
+                                    const pct = totalRev > 0 ? ((val / totalRev) * 100).toFixed(1) : 0;
+                                    return `${ctx.label}: ${formatCurrency(val)} (${pct}%)`;
+                                }
+                            }
+                        }
+                    },
+                    scales: isCircular ? (mode === 'polarArea' ? {
+                        r: { ticks: { display: false }, grid: { color: '#e2e8f0' } }
+                    } : {}) : {
+                        x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 25 } },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { size: 10 },
+                                callback: (v) => v >= 1000000 ? `${(v / 1000000).toFixed(0)}Tr` : formatNumber(v)
+                            }
+                        }
+                    }
+                }
+            };
+        }
+
+        function renderChannelChart() {
+            const agg = aggregateByField('channel');
+            const totalRev = agg.reduce((s, x) => s + x.revenue, 0);
+
+            if (charts.channel) charts.channel.destroy();
+            const ctx = document.getElementById('chart-channel').getContext('2d');
+            charts.channel = new Chart(ctx, getChannelChartConfig());
+
+            const legendContainer = document.getElementById('channel-legend-list');
+            legendContainer.innerHTML = agg.map((item, idx) => {
+                const pct = totalRev > 0 ? ((item.revenue / totalRev) * 100).toFixed(1) : '0.0';
+                const color = CHART_PALETTE[idx % CHART_PALETTE.length];
+                return `
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${color}"></span>
+                            <span class="truncate text-slate-700 font-medium">${item.name}</span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="font-bold text-slate-900">${formatCurrency(item.revenue)}</span>
+                            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold text-[11px]">${pct}%</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // -------------------------------------------------------------------------
+        // BIỂU ĐỒ 3: HIỆU SUẤT NHÂN VIÊN (4 MẪU: HORIZONTAL, GROUPED, RADAR, BUBBLE)
+        // -------------------------------------------------------------------------
+        function getStaffChartConfig() {
+            const agg = aggregateByField('staff').slice(0, 8);
+            const mode = chartTypes.staff;
+
+            if (mode === 'radar') {
+                // Chuẩn hóa chỉ số về thang 0-100% so với người dẫn đầu để vẽ Radar trực quan
+                const maxRev = Math.max(...agg.map(x => x.revenue), 1);
+                const maxProfit = Math.max(...agg.map(x => x.profit), 1);
+                const maxOrders = Math.max(...agg.map(x => x.orderCount), 1);
+                const maxQty = Math.max(...agg.map(x => x.quantity), 1);
+
+                const topStaffs = agg.slice(0, 5);
+                return {
+                    type: 'radar',
+                    data: {
+                        labels: ['Doanh thu', 'Lợi nhuận gộp', 'Số đơn hàng', 'Sản lượng bán'],
+                        datasets: topStaffs.map((st, idx) => ({
+                            label: st.name,
+                            data: [
+                                Number(((st.revenue / maxRev) * 100).toFixed(1)),
+                                Number(((st.profit / maxProfit) * 100).toFixed(1)),
+                                Number(((st.orderCount / maxOrders) * 100).toFixed(1)),
+                                Number(((st.quantity / maxQty) * 100).toFixed(1))
+                            ],
+                            borderColor: CHART_PALETTE[idx % CHART_PALETTE.length],
+                            backgroundColor: CHART_PALETTE_ALPHA[idx % CHART_PALETTE_ALPHA.length].replace('0.78', '0.18'),
+                            borderWidth: 2,
+                            pointRadius: 3
+                        }))
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => {
+                                        const st = topStaffs[ctx.datasetIndex];
+                                        const rawVals = [
+                                            formatCurrency(st.revenue),
+                                            formatCurrency(st.profit),
+                                            `${st.orderCount} đơn`,
+                                            `${st.quantity} SP`
+                                        ];
+                                        return `${st.name}: ${rawVals[ctx.dataIndex]} (${ctx.parsed.r}%)`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            r: {
+                                beginAtZero: true,
+                                max: 100,
+                                ticks: { display: false },
+                                pointLabels: { font: { size: 11, weight: '600' } }
+                            }
+                        }
+                    }
+                };
+            }
+
+            if (mode === 'bubble') {
+                const maxProfit = Math.max(...agg.map(x => x.profit), 1);
+                return {
+                    type: 'bubble',
+                    data: {
+                        datasets: agg.map((st, idx) => ({
+                            label: st.name,
+                            data: [{
+                                x: st.orderCount,
+                                y: st.revenue,
+                                r: Math.max(8, Math.round((st.profit / maxProfit) * 24))
+                            }],
+                            backgroundColor: CHART_PALETTE_ALPHA[idx % CHART_PALETTE_ALPHA.length],
+                            borderColor: CHART_PALETTE[idx % CHART_PALETTE.length],
+                            borderWidth: 1.5
+                        }))
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: { size: 10 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => {
+                                        const st = agg[ctx.datasetIndex];
+                                        return `${st.name}: ${st.orderCount} đơn | DT: ${formatCurrency(st.revenue)} | LN: ${formatCurrency(st.profit)}`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                title: { display: true, text: 'Số đơn hàng', font: { size: 11, weight: '600' } },
+                                beginAtZero: true,
+                                grid: { color: '#f1f5f9' }
+                            },
+                            y: {
+                                title: { display: true, text: 'Doanh thu', font: { size: 11, weight: '600' } },
+                                beginAtZero: true,
+                                grid: { color: '#f1f5f9' },
+                                ticks: { callback: (v) => v >= 1000000 ? `${(v / 1000000).toFixed(0)}Tr` : v }
+                            }
+                        }
+                    }
+                };
+            }
+
+            const isHorizontal = mode === 'horizontal_bar';
+            return {
+                type: 'bar',
+                data: {
+                    labels: agg.map(x => x.name),
+                    datasets: [
+                        {
+                            label: 'Doanh thu',
+                            data: agg.map(x => x.revenue),
+                            backgroundColor: '#2563eb',
+                            borderRadius: 5
+                        },
+                        {
+                            label: 'Lợi nhuận',
+                            data: agg.map(x => x.profit),
+                            backgroundColor: '#10b981',
+                            borderRadius: 5
+                        }
+                    ]
+                },
+                options: {
+                    indexAxis: isHorizontal ? 'y' : 'x',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => `${ctx.dataset.label}: ${formatCurrency(isHorizontal ? ctx.parsed.x : ctx.parsed.y)}`
+                            }
+                        }
+                    },
+                    scales: isHorizontal ? {
+                        x: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: { font: { size: 10 }, callback: (v) => v >= 1000000 ? `${(v / 1000000).toFixed(0)}Tr` : formatNumber(v) }
+                        },
+                        y: { grid: { display: false }, ticks: { font: { size: 11, weight: '500' } } }
+                    } : {
+                        x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 25 } },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: { font: { size: 10 }, callback: (v) => v >= 1000000 ? `${(v / 1000000).toFixed(0)}Tr` : formatNumber(v) }
+                        }
+                    }
+                }
+            };
+        }
+
+        function renderStaffChart() {
+            const subMap = {
+                horizontal_bar: 'Xếp hạng doanh số & lợi nhuận đội ngũ',
+                grouped_bar: 'So sánh cột kép Doanh thu vs Lợi nhuận',
+                radar: 'Biểu đồ mạng nhện đa chiều (Top 5 NV)',
+                bubble: 'Tương quan Số đơn (X) - Doanh thu (Y) - Lợi nhuận (Cỡ)'
+            };
+            document.getElementById('subtitle-chart-staff').textContent = subMap[chartTypes.staff] || '';
+
+            if (charts.staff) charts.staff.destroy();
+            const ctx = document.getElementById('chart-staff').getContext('2d');
+            charts.staff = new Chart(ctx, getStaffChartConfig());
+        }
+
+        // -------------------------------------------------------------------------
+        // BIỂU ĐỒ 4: PHÂN TÍCH MẶT HÀNG (4 MẪU: HORIZONTAL, DUAL-AXIS, TREEMAP, DOUGHNUT)
+        // -------------------------------------------------------------------------
+        function getProductChartConfig() {
+            const mode = chartTypes.product;
+            const agg = aggregateByField('productName')
+                .sort((a, b) => b[productMetric] - a[productMetric])
+                .slice(0, 10);
+
+            const labels = agg.map(x => x.name.length > 24 ? x.name.slice(0, 22) + '...' : x.name);
+
+            if (mode === 'dual_axis') {
+                return {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [
+                            {
+                                type: 'bar',
+                                label: 'Doanh thu (VNĐ)',
+                                data: agg.map(x => x.revenue),
+                                backgroundColor: 'rgba(99, 102, 241, 0.85)',
+                                borderRadius: 5,
+                                yAxisID: 'y'
+                            },
+                            {
+                                type: 'line',
+                                label: 'Số lượng bán',
+                                data: agg.map(x => x.quantity),
+                                borderColor: '#f59e0b',
+                                backgroundColor: '#f59e0b',
+                                borderWidth: 2.5,
+                                tension: 0.3,
+                                pointRadius: 4,
+                                yAxisID: 'y1'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+                            tooltip: {
+                                callbacks: {
+                                    title: (items) => agg[items[0].dataIndex].name,
+                                    label: (ctx) => ctx.datasetIndex === 0
+                                        ? `Doanh thu: ${formatCurrency(ctx.parsed.y)}`
+                                        : `Sản lượng: ${formatNumber(ctx.parsed.y)} SP`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 35 } },
+                            y: {
+                                type: 'linear',
+                                position: 'left',
+                                beginAtZero: true,
+                                grid: { color: '#f1f5f9' },
+                                ticks: { font: { size: 10 }, callback: (v) => v >= 1000000 ? `${(v / 1000000).toFixed(0)}Tr` : v }
+                            },
+                            y1: {
+                                type: 'linear',
+                                position: 'right',
+                                beginAtZero: true,
+                                grid: { drawOnChartArea: false },
+                                ticks: { font: { size: 10 } }
+                            }
+                        }
+                    }
+                };
+            }
+
+            if (mode === 'doughnut') {
+                const top8 = agg.slice(0, 8);
+                return {
+                    type: 'doughnut',
+                    data: {
+                        labels: top8.map(x => x.name),
+                        datasets: [{
+                            data: top8.map(x => x.revenue),
+                            backgroundColor: CHART_PALETTE,
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '55%',
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => `${ctx.label}: ${formatCurrency(ctx.parsed)}`
+                                }
+                            }
+                        }
+                    }
+                };
+            }
+
+            // Mặc định: horizontal_bar
+            return {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: productMetric === 'revenue' ? 'Doanh thu' : 'Số lượng bán',
+                        data: agg.map(x => x[productMetric]),
+                        backgroundColor: productMetric === 'revenue' ? '#6366f1' : '#f59e0b',
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                title: (items) => agg[items[0].dataIndex].name,
+                                label: (ctx) => productMetric === 'revenue'
+                                    ? `Doanh thu: ${formatCurrency(ctx.parsed.x)}`
+                                    : `Sản lượng: ${formatNumber(ctx.parsed.x)} sản phẩm`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { size: 10 },
+                                callback: (v) => productMetric === 'revenue' && v >= 1000000
+                                    ? `${(v / 1000000).toFixed(0)}Tr`
+                                    : formatNumber(v)
+                            }
+                        },
+                        y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+                    }
+                }
+            };
+        }
+
+        function renderTreemapHTML(containerEl) {
+            const agg = aggregateByField('productName').slice(0, 9);
+            const totalRev = agg.reduce((s, x) => s + x.revenue, 0);
+            if (!agg.length) {
+                containerEl.innerHTML = `<div class="col-span-12 flex items-center justify-center text-xs text-slate-400">Không có dữ liệu</div>`;
+                return;
+            }
+
+            // Phân bổ độ rộng cột lưới 12 cột theo tỷ trọng
+            const spanClasses = [
+                'col-span-6 row-span-2', 'col-span-6 row-span-2',
+                'col-span-4', 'col-span-4', 'col-span-4',
+                'col-span-3', 'col-span-3', 'col-span-3', 'col-span-3'
+            ];
+
+            containerEl.innerHTML = agg.map((item, idx) => {
+                const pct = totalRev > 0 ? ((item.revenue / totalRev) * 100).toFixed(1) : '0.0';
+                const bg = CHART_PALETTE[idx % CHART_PALETTE.length];
+                const span = spanClasses[idx] || 'col-span-4';
+                return `
+                    <div class="${span} rounded-xl p-2.5 text-white flex flex-col justify-between shadow-sm hover:opacity-95 transition overflow-hidden" style="background:${bg}" title="${item.name} - ${formatCurrency(item.revenue)} (${pct}%)">
+                        <div class="text-[11px] font-bold leading-tight line-clamp-2">${item.name}</div>
+                        <div class="mt-1.5 flex items-baseline justify-between gap-1">
+                            <span class="text-xs font-extrabold">${formatCurrency(item.revenue)}</span>
+                            <span class="text-[10px] bg-black/20 px-1.5 py-0.5 rounded font-semibold">${pct}%</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderProductChart() {
+            const mode = chartTypes.product;
+            const subMap = {
+                horizontal_bar: 'Top 10 sản phẩm dẫn đầu danh mục',
+                dual_axis: 'So sánh Doanh thu (cột) và Sản lượng (đường)',
+                treemap: 'Bản đồ khối tỷ trọng doanh thu từng mặt hàng',
+                doughnut: 'Cơ cấu tỷ trọng Top 8 sản phẩm chủ lực'
+            };
+            document.getElementById('subtitle-chart-product').textContent = subMap[mode] || '';
+
+            const metricBar = document.getElementById('product-metric-bar');
+            const canvasWrap = document.getElementById('product-canvas-wrapper');
+            const treemapWrap = document.getElementById('product-treemap-wrapper');
+
+            metricBar.classList.toggle('hidden', mode !== 'horizontal_bar');
+
+            if (mode === 'treemap') {
+                if (charts.product) {
+                    charts.product.destroy();
+                    charts.product = null;
+                }
+                canvasWrap.classList.add('hidden');
+                treemapWrap.classList.remove('hidden');
+                renderTreemapHTML(treemapWrap);
+            } else {
+                treemapWrap.classList.add('hidden');
+                canvasWrap.classList.remove('hidden');
+                if (charts.product) charts.product.destroy();
+                const ctx = document.getElementById('chart-product').getContext('2d');
+                charts.product = new Chart(ctx, getProductChartConfig());
+            }
+        }
+
+        // -------------------------------------------------------------------------
+        // BIỂU ĐỒ 5: PHÂN TÍCH KHÁCH HÀNG (3 MẪU: HORIZONTAL, PARETO 80/20, SCATTER)
+        // -------------------------------------------------------------------------
+        function getCustomerChartConfig() {
+            const mode = chartTypes.customer;
+            const agg = aggregateByField('customer');
+
+            if (mode === 'pareto') {
+                const top10 = agg.slice(0, 10);
+                const totalAll = agg.reduce((s, x) => s + x.revenue, 0);
+                let cumulative = 0;
+                const cumPct = top10.map(x => {
+                    cumulative += x.revenue;
+                    return totalAll > 0 ? Number(((cumulative / totalAll) * 100).toFixed(1)) : 0;
+                });
+
+                const labels = top10.map(x => x.name.length > 18 ? x.name.slice(0, 16) + '...' : x.name);
+
+                return {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [
+                            {
+                                type: 'line',
+                                label: 'Tỷ trọng tích lũy (%)',
+                                data: cumPct,
+                                borderColor: '#e11d48',
+                                backgroundColor: '#e11d48',
+                                borderWidth: 2.5,
+                                tension: 0.25,
+                                pointRadius: 4,
+                                yAxisID: 'y1'
+                            },
+                            {
+                                type: 'bar',
+                                label: 'Doanh thu KH',
+                                data: top10.map(x => x.revenue),
+                                backgroundColor: '#0ea5e9',
+                                borderRadius: 5,
+                                yAxisID: 'y'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+                            tooltip: {
+                                callbacks: {
+                                    title: (items) => top10[items[0].dataIndex].name,
+                                    label: (ctx) => ctx.datasetIndex === 0
+                                        ? `Tích lũy Pareto: ${ctx.parsed.y}%`
+                                        : `Doanh thu: ${formatCurrency(ctx.parsed.y)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 35 } },
+                            y: {
+                                position: 'left',
+                                beginAtZero: true,
+                                grid: { color: '#f1f5f9' },
+                                ticks: { font: { size: 10 }, callback: (v) => v >= 1000000 ? `${(v / 1000000).toFixed(0)}Tr` : v }
+                            },
+                            y1: {
+                                position: 'right',
+                                min: 0,
+                                max: 100,
+                                grid: { drawOnChartArea: false },
+                                ticks: { font: { size: 10 }, callback: (v) => `${v}%` }
+                            }
+                        }
+                    }
+                };
+            }
+
+            if (mode === 'scatter') {
+                return {
+                    type: 'scatter',
+                    data: {
+                        datasets: [{
+                            label: 'Khách hàng (Số đơn vs Doanh thu)',
+                            data: agg.map(c => ({ x: c.orderCount, y: c.revenue, name: c.name })),
+                            backgroundColor: 'rgba(14, 165, 233, 0.78)',
+                            borderColor: '#0284c7',
+                            pointRadius: 6,
+                            pointHoverRadius: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => {
+                                        const pt = ctx.raw;
+                                        return `${pt.name}: ${pt.x} đơn hàng - ${formatCurrency(pt.y)}`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                title: { display: true, text: 'Tần suất mua (Số đơn)', font: { size: 11, weight: '600' } },
+                                beginAtZero: true,
+                                grid: { color: '#f1f5f9' }
+                            },
+                            y: {
+                                title: { display: true, text: 'Tổng Doanh thu', font: { size: 11, weight: '600' } },
+                                beginAtZero: true,
+                                grid: { color: '#f1f5f9' },
+                                ticks: { callback: (v) => v >= 1000000 ? `${(v / 1000000).toFixed(0)}Tr` : v }
+                            }
+                        }
+                    }
+                };
+            }
+
+            // Mặc định: horizontal_bar
+            const top10 = agg.slice(0, 10);
+            const labels = top10.map(x => x.name.length > 26 ? x.name.slice(0, 24) + '...' : x.name);
+            return {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: 'Doanh thu',
+                        data: top10.map(x => x.revenue),
+                        backgroundColor: '#0ea5e9',
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                title: (items) => top10[items[0].dataIndex].name,
+                                label: (ctx) => `Doanh thu: ${formatCurrency(ctx.parsed.x)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: { font: { size: 10 }, callback: (v) => v >= 1000000 ? `${(v / 1000000).toFixed(0)}Tr` : formatNumber(v) }
+                        },
+                        y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+                    }
+                }
+            };
+        }
+
+        function renderCustomerChart() {
+            const subMap = {
+                horizontal_bar: 'Top 10 khách hàng đóng góp doanh thu cao nhất',
+                pareto: 'Quy luật Pareto 80/20: Doanh thu & Tỷ trọng tích lũy',
+                scatter: 'Phân khúc khách hàng theo Tần suất đơn & Giá trị'
+            };
+            document.getElementById('subtitle-chart-customer').textContent = subMap[chartTypes.customer] || '';
+
+            if (charts.customer) charts.customer.destroy();
+            const ctx = document.getElementById('chart-customer').getContext('2d');
+            charts.customer = new Chart(ctx, getCustomerChartConfig());
+        }
+
+        // -------------------------------------------------------------------------
+        // BIỂU ĐỒ 6: CẤU TRÚC DOANH THU KÊNH THEO THỜI GIAN (3 MẪU)
+        // -------------------------------------------------------------------------
+        function getChannelTimeChartConfig() {
+            const channels = [...new Set(filteredSalesData.map(r => r.channel))].sort();
+            const bucketMap = {};
+
+            filteredSalesData.forEach(r => {
+                const b = getTimeBucket(r.date);
+                if (!bucketMap[b.key]) bucketMap[b.key] = { label: b.label, byChannel: {} };
+                bucketMap[b.key].byChannel[r.channel] = (bucketMap[b.key].byChannel[r.channel] || 0) + r.revenue;
+            });
+
+            const sortedKeys = Object.keys(bucketMap).sort();
+            const labels = sortedKeys.map(k => bucketMap[k].label);
+            const mode = chartTypes.channelTime;
+
+            const isLine = mode === 'multi_line';
+            const isStacked = mode === 'stacked_bar';
+
+            const datasets = channels.map((ch, idx) => {
+                const color = CHART_PALETTE[idx % CHART_PALETTE.length];
+                return {
+                    type: isLine ? 'line' : 'bar',
+                    label: ch,
+                    data: sortedKeys.map(k => bucketMap[k].byChannel[ch] || 0),
+                    backgroundColor: isLine ? color : CHART_PALETTE_ALPHA[idx % CHART_PALETTE_ALPHA.length],
+                    borderColor: color,
+                    borderWidth: isLine ? 2.5 : 0,
+                    tension: 0.3,
+                    pointRadius: isLine ? 3.5 : 0,
+                    borderRadius: isLine ? 0 : 4,
+                    maxBarThickness: 32
+                };
+            });
+
+            return {
+                type: isLine ? 'line' : 'bar',
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { stacked: isStacked, grid: { display: false }, ticks: { font: { size: 11 } } },
+                        y: {
+                            stacked: isStacked,
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { size: 11 },
+                                callback: (v) => v >= 1000000 ? `${(v / 1000000).toFixed(0)}Tr` : formatNumber(v)
+                            }
+                        }
+                    }
+                }
+            };
+        }
+
+        function renderChannelTimeChart() {
+            const subMap = {
+                stacked_bar: 'Tổng hợp cấu trúc doanh thu từng kênh theo thời gian',
+                grouped_bar: 'So sánh trực tiếp doanh số các kênh theo từng kỳ',
+                multi_line: 'Xu hướng tăng trưởng đa kênh qua các mốc thời gian'
+            };
+            document.getElementById('subtitle-chart-channel-time').textContent = subMap[chartTypes.channelTime] || '';
+
+            if (charts.channelTime) charts.channelTime.destroy();
+            const ctx = document.getElementById('chart-channel-time').getContext('2d');
+            charts.channelTime = new Chart(ctx, getChannelTimeChartConfig());
+        }
+
+        // -------------------------------------------------------------------------
+        // BIỂU ĐỒ 7: BIÊN LỢI NHUẬN, BONG BÓNG SP & ĐỒNG HỒ MỤC TIÊU (3 MẪU)
+        // -------------------------------------------------------------------------
+        function getMarginTargetChartConfig() {
+            const mode = chartTypes.marginTarget;
+
+            if (mode === 'gauge_target') {
+                const actualRev = filteredSalesData.reduce((s, r) => s + r.revenue, 0);
+                const target = Math.max(revenueTarget, 1);
+                const pct = Math.min(100, Number(((actualRev / target) * 100).toFixed(1)));
+                const rawPct = Number(((actualRev / target) * 100).toFixed(1));
+                const remaining = Math.max(0, target - actualRev);
+
+                const gaugeColor = rawPct >= 100 ? '#10b981' : (rawPct >= 75 ? '#2563eb' : '#f59e0b');
+
+                // Plugin vẽ chữ ở giữa bán nguyệt Gauge
+                const gaugeCenterTextPlugin = {
+                    id: 'gaugeCenterText',
+                    afterDraw(chart) {
+                        const { ctx, chartArea } = chart;
+                        if (!chartArea) return;
+                        const centerX = (chartArea.left + chartArea.right) / 2;
+                        const centerY = chartArea.bottom - 28;
+                        ctx.save();
+                        ctx.textAlign = 'center';
+                        ctx.fillStyle = '#0f172a';
+                        ctx.font = '800 28px Inter, sans-serif';
+                        ctx.fillText(`${rawPct}%`, centerX, centerY - 22);
+                        ctx.fillStyle = '#64748b';
+                        ctx.font = '600 12px Inter, sans-serif';
+                        ctx.fillText(`Thực đạt: ${formatCurrency(actualRev)}`, centerX, centerY);
+                        ctx.restore();
+                    }
+                };
+
+                return {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Doanh thu thực đạt', 'Còn thiếu so với mục tiêu'],
+                        datasets: [{
+                            data: [actualRev, remaining],
+                            backgroundColor: [gaugeColor, '#e2e8f0'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        rotation: -90,
+                        circumference: 180,
+                        cutout: '72%',
+                        plugins: {
+                            legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => `${ctx.label}: ${formatCurrency(ctx.parsed)}`
+                                }
+                            }
+                        }
+                    },
+                    plugins: [gaugeCenterTextPlugin]
+                };
+            }
+
+            if (mode === 'bubble_product') {
+                const agg = aggregateByField('productName').slice(0, 12);
+                const maxProfit = Math.max(...agg.map(x => x.profit), 1);
+
+                return {
+                    type: 'bubble',
+                    data: {
+                        datasets: agg.map((p, idx) => {
+                            const avgPrice = p.quantity > 0 ? Math.round(p.revenue / p.quantity) : 0;
+                            return {
+                                label: p.name.length > 20 ? p.name.slice(0, 18) + '...' : p.name,
+                                data: [{
+                                    x: p.quantity,
+                                    y: avgPrice,
+                                    r: Math.max(7, Math.round((p.profit / maxProfit) * 22)),
+                                    fullName: p.name,
+                                    profit: p.profit
+                                }],
+                                backgroundColor: CHART_PALETTE_ALPHA[idx % CHART_PALETTE_ALPHA.length],
+                                borderColor: CHART_PALETTE[idx % CHART_PALETTE.length]
+                            };
+                        })
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => {
+                                        const d = ctx.raw;
+                                        return `${d.fullName}: SL ${d.x} | Giá TB: ${formatCurrency(d.y)} | LN: ${formatCurrency(d.profit)}`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                title: { display: true, text: 'Sản lượng bán (SL)', font: { size: 11, weight: '600' } },
+                                beginAtZero: true,
+                                grid: { color: '#f1f5f9' }
+                            },
+                            y: {
+                                title: { display: true, text: 'Đơn giá bình quân', font: { size: 11, weight: '600' } },
+                                beginAtZero: true,
+                                grid: { color: '#f1f5f9' },
+                                ticks: { callback: (v) => v >= 1000000 ? `${(v / 1000000).toFixed(0)}Tr` : v }
+                            }
+                        }
+                    }
+                };
+            }
+
+            // Mặc định: margin_bar (Biên lợi nhuận % theo Mặt hàng)
+            const agg = aggregateByField('productName')
+                .sort((a, b) => b.margin - a.margin)
+                .slice(0, 10);
+
+            const labels = agg.map(x => x.name.length > 22 ? x.name.slice(0, 20) + '...' : x.name);
+
+            return {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: 'Biên lợi nhuận gộp (%)',
+                        data: agg.map(x => Number(x.margin.toFixed(1))),
+                        backgroundColor: agg.map(x => x.margin >= 22 ? '#10b981' : (x.margin >= 16 ? '#3b82f6' : '#f59e0b')),
+                        borderRadius: 5,
+                        maxBarThickness: 32
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                title: (items) => agg[items[0].dataIndex].name,
+                                label: (ctx) => {
+                                    const item = agg[ctx.dataIndex];
+                                    return `Biên LN: ${ctx.parsed.y}% (LN: ${formatCurrency(item.profit)})`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 30 } },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: { font: { size: 11 }, callback: (v) => `${v}%` }
+                        }
+                    }
+                }
+            };
+        }
+
+        function renderMarginTargetChart() {
+            const mode = chartTypes.marginTarget;
+            const subMap = {
+                margin_bar: 'Tỷ suất lợi nhuận gộp (%) cao nhất theo mặt hàng',
+                bubble_product: 'Tương quan Sản lượng (X) - Đơn giá (Y) - Lợi nhuận (Cỡ)',
+                gauge_target: 'Đồng hồ đo tiến độ hoàn thành kế hoạch doanh thu'
+            };
+            document.getElementById('subtitle-chart-margin-target').textContent = subMap[mode] || '';
+
+            const targetCtrl = document.getElementById('gauge-target-controls');
+            targetCtrl.classList.toggle('hidden', mode !== 'gauge_target');
+
+            if (mode === 'gauge_target') {
+                const actualRev = filteredSalesData.reduce((s, r) => s + r.revenue, 0);
+                const rawPct = revenueTarget > 0 ? ((actualRev / revenueTarget) * 100).toFixed(1) : '0.0';
+                document.getElementById('gauge-status-text').textContent =
+                    `Đạt ${rawPct}% mục tiêu (${formatCurrency(actualRev)} / ${formatCurrency(revenueTarget)})`;
+            }
+
+            if (charts.marginTarget) charts.marginTarget.destroy();
+            const ctx = document.getElementById('chart-margin-target').getContext('2d');
+            charts.marginTarget = new Chart(ctx, getMarginTargetChartConfig());
+        }
+
+        // -------------------------------------------------------------------------
+        // MODAL PHÓNG TO BIỂU ĐỒ TOÀN MÀN HÌNH
+        // -------------------------------------------------------------------------
+        const CHART_META = {
+            trend: {
+                title: '1. Xu Hướng Doanh Thu & Lợi Nhuận Theo Thời Gian',
+                subtitle: 'So sánh chi tiết doanh thu thuần, giá vốn và lợi nhuận gộp',
+                selectId: 'type-chart-trend',
+                getConfig: getTrendChartConfig
+            },
+            channel: {
+                title: '2. Phân Tích Cơ Cấu Kênh Bán Hàng',
+                subtitle: 'Tỷ trọng đóng góp doanh thu của các kênh phân phối',
+                selectId: 'type-chart-channel',
+                getConfig: getChannelChartConfig
+            },
+            staff: {
+                title: '3. Đánh Giá Hiệu Suất Đội Ngũ Nhân Viên',
+                subtitle: 'Xếp hạng doanh số, lợi nhuận, số đơn và năng suất bán hàng',
+                selectId: 'type-chart-staff',
+                getConfig: getStaffChartConfig
+            },
+            product: {
+                title: '4. Phân Tích Danh Mục Mặt Hàng Chủ Lực',
+                subtitle: 'Doanh thu, sản lượng tiêu thụ và bản đồ tỷ trọng sản phẩm',
+                selectId: 'type-chart-product',
+                getConfig: getProductChartConfig
+            },
+            customer: {
+                title: '5. Phân Tích Khách Hàng & Quy Luật Pareto 80/20',
+                subtitle: 'Nhận diện nhóm khách hàng trọng điểm và tần suất giao dịch',
+                selectId: 'type-chart-customer',
+                getConfig: getCustomerChartConfig
+            },
+            channelTime: {
+                title: '6. Cấu Trúc Doanh Thu Kênh Theo Thời Gian',
+                subtitle: 'Theo dõi diễn biến doanh thu của từng kênh qua các kỳ',
+                selectId: 'type-chart-channelTime',
+                getConfig: getChannelTimeChartConfig
+            },
+            marginTarget: {
+                title: '7. Phân Tích Biên Lợi Nhuận & Tiến Độ Mục Tiêu',
+                subtitle: 'Hiệu quả sinh lời trên từng sản phẩm và mức độ hoàn thành kế hoạch',
+                selectId: 'type-chart-marginTarget',
+                getConfig: getMarginTargetChartConfig
+            }
+        };
+
+        function openExpandModal(chartKey) {
+            currentExpandedKey = chartKey;
+            const meta = CHART_META[chartKey];
+            if (!meta) return;
+
+            document.getElementById('expand-modal-title').textContent = meta.title;
+            document.getElementById('expand-modal-subtitle').textContent = meta.subtitle;
+
+            // Đồng bộ danh sách tùy chọn mẫu biểu đồ từ thẻ chính vào modal phóng to
+            const sourceSelect = document.getElementById(meta.selectId);
+            const modalSelect = document.getElementById('expand-modal-type-select');
+            modalSelect.innerHTML = sourceSelect.innerHTML;
+            modalSelect.value = sourceSelect.value;
+
+            document.getElementById('expand-chart-modal').classList.remove('hidden');
+            renderExpandedChart();
+        }
+
+        function closeExpandModal() {
+            document.getElementById('expand-chart-modal').classList.add('hidden');
+            if (charts.expanded) {
+                charts.expanded.destroy();
+                charts.expanded = null;
+            }
+            currentExpandedKey = null;
+        }
+
+        function onExpandModalTypeChange(newType) {
+            if (!currentExpandedKey) return;
+            const meta = CHART_META[currentExpandedKey];
+            document.getElementById(meta.selectId).value = newType;
+            changeChartType(currentExpandedKey, newType);
+            renderExpandedChart();
+        }
+
+        function renderExpandedChart() {
+            if (!currentExpandedKey) return;
+            const meta = CHART_META[currentExpandedKey];
+            const canvasContainer = document.getElementById('expand-canvas-container');
+            const treemapContainer = document.getElementById('expand-treemap-container');
+
+            if (currentExpandedKey === 'product' && chartTypes.product === 'treemap') {
+                if (charts.expanded) {
+                    charts.expanded.destroy();
+                    charts.expanded = null;
+                }
+                canvasContainer.classList.add('hidden');
+                treemapContainer.classList.remove('hidden');
+                renderTreemapHTML(treemapContainer);
+            } else {
+                treemapContainer.classList.add('hidden');
+                canvasContainer.classList.remove('hidden');
+                if (charts.expanded) charts.expanded.destroy();
+                const ctx = document.getElementById('chart-expanded').getContext('2d');
+                charts.expanded = new Chart(ctx, meta.getConfig());
+            }
+        }
+
+        // Tạo và tải xuống file Excel mẫu chuẩn
+        function downloadSampleExcel() {
+            const wsData = [
+                [
+                    'Ngày chứng từ', 'Số hóa đơn', 'Kênh bán hàng', 'Nhân viên bán hàng',
+                    'Mã hàng', 'Tên mặt hàng', 'Nhóm hàng', 'Khách hàng',
+                    'Số lượng', 'Đơn giá', 'Doanh thu', 'Giá vốn', 'Lợi nhuận gộp'
+                ],
+                ...DEMO_SALES_DATA.map(r => [
+                    r.date, r.invoiceNo, r.channel, r.staff,
+                    r.productCode, r.productName, r.category, r.customer,
+                    r.quantity, r.price, r.revenue, r.cost, r.profit
+                ])
+            ];
+
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+            // Định độ rộng cột đẹp mắt
+            ws['!cols'] = [
+                { wch: 14 }, { wch: 12 }, { wch: 24 }, { wch: 20 },
+                { wch: 10 }, { wch: 32 }, { wch: 20 }, { wch: 34 },
+                { wch: 10 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 16 }
+            ];
+
+            XLSX.utils.book_append_sheet(wb, ws, 'BaoCaoBanHang');
+            XLSX.writeFile(wb, 'Mau_Bao_Cao_Ban_Hang.xlsx');
+            showToast('Đã tải xuống file Mau_Bao_Cao_Ban_Hang.xlsx!', 'success');
+        }
+
+        // Kéo thả file
+        function setupDragAndDrop() {
+            const dropZone = document.getElementById('drop-zone');
+            ['dragenter', 'dragover'].forEach(evt => {
+                dropZone.addEventListener(evt, (e) => {
+                    e.preventDefault();
+                    dropZone.classList.add('drop-zone-active');
+                });
+            });
+            ['dragleave', 'drop'].forEach(evt => {
+                dropZone.addEventListener(evt, (e) => {
+                    e.preventDefault();
+                    dropZone.classList.remove('drop-zone-active');
+                });
+            });
+            dropZone.addEventListener('drop', (e) => {
+                const file = e.dataTransfer.files[0];
+                if (file) processUploadedFile(file);
+            });
+        }
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) processUploadedFile(file);
+            event.target.value = '';
+        }
+
+        function processUploadedFile(file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const jsonRows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+                    if (!jsonRows || jsonRows.length === 0) {
+                        showToast('File Excel không có dữ liệu hoặc sai định dạng!', 'error');
+                        return;
+                    }
+
+                    pendingExcelRows = jsonRows;
+                    pendingExcelHeaders = Object.keys(jsonRows[0]);
+                    openMappingModal(pendingExcelHeaders);
+                } catch (err) {
+                    console.error(err);
+                    showToast('Lỗi đọc file Excel: ' + err.message, 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Định nghĩa các trường chuẩn và từ khóa nhận diện tự động
+        const FIELD_DEFINITIONS = [
+            { key: 'date', label: 'Ngày chứng từ *', keywords: ['ngay', 'date', 'thoi gian', 'chung tu'] },
+            { key: 'invoiceNo', label: 'Số hóa đơn / Mã đơn', keywords: ['so hoa don', 'hoa don', 'ma don', 'invoice', 'so ct'] },
+            { key: 'channel', label: 'Kênh bán hàng *', keywords: ['kenh', 'channel', 'nguon', 'bo phan'] },
+            { key: 'staff', label: 'Nhân viên bán hàng *', keywords: ['nhan vien', 'staff', 'sales', 'nguoi ban'] },
+            { key: 'productCode', label: 'Mã mặt hàng', keywords: ['ma hang', 'ma sp', 'sku', 'code'] },
+            { key: 'productName', label: 'Tên mặt hàng *', keywords: ['ten mat hang', 'mat hang', 'san pham', 'ten hang', 'product'] },
+            { key: 'category', label: 'Nhóm hàng / Ngành hàng', keywords: ['nhom', 'nganh', 'loai', 'category'] },
+            { key: 'customer', label: 'Khách hàng *', keywords: ['khach hang', 'customer', 'doi tac', 'ten kh'] },
+            { key: 'quantity', label: 'Số lượng *', keywords: ['so luong', 'sl', 'quantity', 'qty'] },
+            { key: 'price', label: 'Đơn giá', keywords: ['don gia', 'gia ban', 'price'] },
+            { key: 'revenue', label: 'Doanh thu *', keywords: ['doanh thu', 'thanh tien', 'tien hang', 'revenue', 'amount'] },
+            { key: 'cost', label: 'Giá vốn', keywords: ['gia von', 'von', 'cost'] },
+            { key: 'profit', label: 'Lợi nhuận gộp', keywords: ['loi nhuan', 'lai', 'profit'] }
+        ];
+
+        function removeVietnameseTones(str) {
+            return String(str || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+                .toLowerCase().trim();
+        }
+
+        function openMappingModal(headers) {
+            const container = document.getElementById('mapping-fields-container');
+            container.innerHTML = '';
+
+            FIELD_DEFINITIONS.forEach(field => {
+                // Tự động tìm cột khớp nhất
+                let matchedHeader = '';
+                for (const h of headers) {
+                    const normH = removeVietnameseTones(h);
+                    if (field.keywords.some(kw => normH.includes(kw))) {
+                        matchedHeader = h;
+                        break;
+                    }
+                }
+
+                const optionsHtml = `<option value="">-- Bỏ qua / Tự tính --</option>` + 
+                    headers.map(h => `<option value="${h}" ${h === matchedHeader ? 'selected' : ''}>${h}</option>`).join('');
+
+                container.innerHTML += `
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">${field.label}</label>
+                        <select id="map-field-${field.key}" class="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                            ${optionsHtml}
+                        </select>
+                    </div>
+                `;
+            });
+
+            document.getElementById('mapping-modal').classList.remove('hidden');
+        }
+
+        function closeMappingModal() {
+            document.getElementById('mapping-modal').classList.add('hidden');
+        }
+
+        function confirmExcelMapping() {
+            const mapping = {};
+            FIELD_DEFINITIONS.forEach(f => {
+                mapping[f.key] = document.getElementById(`map-field-${f.key}`).value;
+            });
+
+            const imported = pendingExcelRows.map((row, idx) => {
+                const rawDate = mapping.date ? row[mapping.date] : '';
+                const qty = parseNumberSafe(mapping.quantity ? row[mapping.quantity] : 1);
+                const price = parseNumberSafe(mapping.price ? row[mapping.price] : 0);
+                let revenue = parseNumberSafe(mapping.revenue ? row[mapping.revenue] : 0);
+                if (!revenue && qty && price) revenue = qty * price;
+                
+                const cost = parseNumberSafe(mapping.cost ? row[mapping.cost] : 0);
+                let profit = parseNumberSafe(mapping.profit ? row[mapping.profit] : 0);
+                if (!mapping.profit && revenue) {
+                    profit = cost ? (revenue - cost) : revenue * 0.2;
+                }
+
+                return normalizeRecord({
+                    date: formatExcelDate(rawDate),
+                    invoiceNo: mapping.invoiceNo && row[mapping.invoiceNo] ? String(row[mapping.invoiceNo]) : `HD${String(idx + 1).padStart(4, '0')}`,
+                    channel: mapping.channel && row[mapping.channel] ? String(row[mapping.channel]).trim() : 'Kênh trực tiếp',
+                    staff: mapping.staff && row[mapping.staff] ? String(row[mapping.staff]).trim() : 'Chưa phân bổ',
+                    productCode: mapping.productCode && row[mapping.productCode] ? String(row[mapping.productCode]).trim() : `SP${String(idx + 1).padStart(3, '0')}`,
+                    productName: mapping.productName && row[mapping.productName] ? String(row[mapping.productName]).trim() : 'Sản phẩm chưa đặt tên',
+                    category: mapping.category && row[mapping.category] ? String(row[mapping.category]).trim() : 'Nhóm chung',
+                    customer: mapping.customer && row[mapping.customer] ? String(row[mapping.customer]).trim() : 'Khách lẻ',
+                    quantity: qty,
+                    price: price || (qty ? Math.round(revenue / qty) : 0),
+                    revenue: revenue,
+                    cost: cost,
+                    profit: profit
+                });
+            }).filter(r => r.revenue > 0 || r.quantity > 0);
+
+            if (imported.length === 0) {
+                showToast('Không tìm thấy dòng dữ liệu hợp lệ sau khi ánh xạ!', 'error');
+                return;
+            }
+
+            rawSalesData = imported;
+            localStorage.setItem(STORAGE_DATA_KEY, JSON.stringify(rawSalesData));
+            closeMappingModal();
+            initializeDataDashboard();
+            showToast(`Đã nạp thành công ${rawSalesData.length} giao dịch từ file Excel!`, 'success');
+        }
+
+        function parseNumberSafe(val) {
+            if (typeof val === 'number') return isNaN(val) ? 0 : val;
+            if (!val) return 0;
+            const cleaned = String(val).replace(/[^\d.-]/g, '');
+            const num = parseFloat(cleaned);
+            return isNaN(num) ? 0 : num;
+        }
+
+        function formatExcelDate(val) {
+            if (!val) return new Date().toISOString().slice(0, 10);
+            if (val instanceof Date && !isNaN(val)) {
+                const y = val.getFullYear();
+                const m = String(val.getMonth() + 1).padStart(2, '0');
+                const d = String(val.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+            const str = String(val).trim();
+            // Định dạng dd/mm/yyyy
+            const dmy = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+            if (dmy) {
+                return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+            }
+            // Định dạng yyyy-mm-dd
+            const ymd = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+            if (ymd) {
+                return `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
+            }
+            return str.slice(0, 10);
+        }
+
+        function normalizeRecord(r) {
+            const qty = parseNumberSafe(r.quantity);
+            const rev = parseNumberSafe(r.revenue);
+            const cost = parseNumberSafe(r.cost);
+            const profit = r.profit !== undefined && r.profit !== '' ? parseNumberSafe(r.profit) : (rev - cost);
+            return {
+                date: formatExcelDate(r.date),
+                invoiceNo: String(r.invoiceNo || ''),
+                channel: String(r.channel || 'Khác').trim(),
+                staff: String(r.staff || 'Khác').trim(),
+                productCode: String(r.productCode || '').trim(),
+                productName: String(r.productName || 'Sản phẩm').trim(),
+                category: String(r.category || 'Chung').trim(),
+                customer: String(r.customer || 'Khách lẻ').trim(),
+                quantity: qty,
+                price: parseNumberSafe(r.price) || (qty ? Math.round(rev / qty) : 0),
+                revenue: rev,
+                cost: cost,
+                profit: profit
+            };
+        }
+
+        // =========================================================================
+        // 6. BỘ LỌC ĐỘNG & CẬP NHẬT DASHBOARD
+        // =========================================================================
+        function initializeDataDashboard() {
+            populateFilterDropdowns();
+            resetFilters(false);
+            applyFilters();
+        }
+
+        function populateFilterDropdowns() {
+            const channels = [...new Set(rawSalesData.map(r => r.channel))].sort();
+            const staffs = [...new Set(rawSalesData.map(r => r.staff))].sort();
+            const customers = [...new Set(rawSalesData.map(r => r.customer))].sort();
+
+            fillSelect('filter-channel', channels, 'Tất cả kênh');
+            fillSelect('filter-staff', staffs, 'Tất cả nhân viên');
+            fillSelect('filter-customer', customers, 'Tất cả khách hàng');
+        }
+
+        function fillSelect(id, items, defaultLabel) {
+            const sel = document.getElementById(id);
+            sel.innerHTML = `<option value="">${defaultLabel}</option>` + 
+                items.map(item => `<option value="${item}">${item}</option>`).join('');
+        }
+
+        function resetFilters(reapply = true) {
+            const dates = rawSalesData.map(r => r.date).filter(Boolean).sort();
+            document.getElementById('filter-date-from').value = dates.length ? dates[0] : '';
+            document.getElementById('filter-date-to').value = dates.length ? dates[dates.length - 1] : '';
+            document.getElementById('filter-channel').value = '';
+            document.getElementById('filter-staff').value = '';
+            document.getElementById('filter-customer').value = '';
+            document.getElementById('filter-product-search').value = '';
+            if (reapply) applyFilters();
+        }
+
+        function applyFilters() {
+            const dateFrom = document.getElementById('filter-date-from').value;
+            const dateTo = document.getElementById('filter-date-to').value;
+            const channel = document.getElementById('filter-channel').value;
+            const staff = document.getElementById('filter-staff').value;
+            const customer = document.getElementById('filter-customer').value;
+            const prodQuery = removeVietnameseTones(document.getElementById('filter-product-search').value);
+
+            filteredSalesData = rawSalesData.filter(row => {
+                if (dateFrom && row.date < dateFrom) return false;
+                if (dateTo && row.date > dateTo) return false;
+                if (channel && row.channel !== channel) return false;
+                if (staff && row.staff !== staff) return false;
+                if (customer && row.customer !== customer) return false;
+                if (prodQuery) {
+                    const hay = removeVietnameseTones(`${row.productCode} ${row.productName} ${row.category}`);
+                    if (!hay.includes(prodQuery)) return false;
+                }
+                return true;
+            });
+
+            // Cập nhật text kỳ báo cáo
+            const periodText = (dateFrom || dateTo) 
+                ? `Từ ${formatDisplayDate(dateFrom)} đến ${formatDisplayDate(dateTo)}` 
+                : 'Toàn bộ dữ liệu';
+            document.getElementById('display-report-period').textContent = periodText;
+
+            currentPage = 1;
+            updateKPICards();
+            renderAllCharts();
+            renderActiveTable();
+        }
+
+        function formatDisplayDate(isoDate) {
+            if (!isoDate) return '...';
+            const parts = isoDate.split('-');
+            return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate;
+        }
+
+        // =========================================================================
+        // 7. CẬP NHẬT THẺ KPI TỔNG QUAN
+        // =========================================================================
+        function updateKPICards() {
+            const totalRev = filteredSalesData.reduce((s, r) => s + r.revenue, 0);
+            const totalProfit = filteredSalesData.reduce((s, r) => s + r.profit, 0);
+            const totalQty = filteredSalesData.reduce((s, r) => s + r.quantity, 0);
+            const uniqueOrders = new Set(filteredSalesData.map(r => r.invoiceNo || r.date + r.customer)).size;
+            const uniqueSkus = new Set(filteredSalesData.map(r => r.productName)).size;
+
+            const margin = totalRev > 0 ? ((totalProfit / totalRev) * 100).toFixed(1) : '0.0';
+            const aov = uniqueOrders > 0 ? Math.round(totalRev / uniqueOrders) : 0;
+
+            document.getElementById('kpi-revenue').textContent = formatCurrency(totalRev);
+            document.getElementById('kpi-profit').textContent = formatCurrency(totalProfit);
+            document.getElementById('kpi-margin').textContent = `${margin}%`;
+            document.getElementById('kpi-quantity').textContent = formatNumber(totalQty);
+            document.getElementById('kpi-sku-count').innerHTML = `Trên <strong class="text-slate-700">${uniqueSkus}</strong> mặt hàng`;
+            document.getElementById('kpi-orders').textContent = formatNumber(uniqueOrders);
+            document.getElementById('kpi-aov').textContent = formatCurrency(aov);
+        }
+
+        // Hàm gom nhóm tổng hợp theo một trường dữ liệu
+        function aggregateByField(fieldKey) {
+            const map = {};
+            filteredSalesData.forEach(r => {
+                const name = r[fieldKey] || 'Khác';
+                if (!map[name]) {
+                    map[name] = {
+                        name,
+                        code: r.productCode || '',
+                        category: r.category || '',
+                        orders: new Set(),
+                        quantity: 0,
+                        revenue: 0,
+                        cost: 0,
+                        profit: 0
+                    };
+                }
+                map[name].orders.add(r.invoiceNo || `${r.date}_${r.customer}`);
+                map[name].quantity += r.quantity;
+                map[name].revenue += r.revenue;
+                map[name].cost += r.cost;
+                map[name].profit += r.profit;
+            });
+
+            return Object.values(map)
+                .map(item => ({
+                    ...item,
+                    orderCount: item.orders.size,
+                    margin: item.revenue > 0 ? (item.profit / item.revenue) * 100 : 0
+                }))
+                .sort((a, b) => b.revenue - a.revenue);
+        }
+
+        // =========================================================================
+        // 9. BẢNG SỐ LIỆU TỔNG HỢP & SỔ CHI TIẾT
+        // =========================================================================
+        function switchTableTab(tabName) {
+            currentTableTab = tabName;
+            currentPage = 1;
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer';
+            });
+            document.getElementById(`tab-btn-${tabName}`).className = 
+                'tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-700 shadow-sm transition cursor-pointer';
+
+            renderActiveTable();
+        }
+
+        function renderActiveTable() {
+            const query = removeVietnameseTones(document.getElementById('table-search-input').value);
+            const thead = document.getElementById('data-table-head');
+            const tbody = document.getElementById('data-table-body');
+            const tfoot = document.getElementById('data-table-foot');
+            const paginationDiv = document.getElementById('table-pagination');
+
+            if (currentTableTab === 'detail') {
+                // Sổ chi tiết bán hàng (có phân trang)
+                const rows = filteredSalesData.filter(r => {
+                    if (!query) return true;
+                    return removeVietnameseTones(`${r.date} ${r.invoiceNo} ${r.channel} ${r.staff} ${r.productName} ${r.customer}`).includes(query);
+                });
+
+                const totalPages = Math.max(1, Math.ceil(rows.length / rowsPerPage));
+                if (currentPage > totalPages) currentPage = totalPages;
+                const startIdx = (currentPage - 1) * rowsPerPage;
+                const pageRows = rows.slice(startIdx, startIdx + rowsPerPage);
+
+                thead.innerHTML = `
+                    <tr>
+                        <th class="py-3 px-4">Ngày CT</th>
+                        <th class="py-3 px-4">Số HĐ</th>
+                        <th class="py-3 px-4">Kênh bán hàng</th>
+                        <th class="py-3 px-4">Nhân viên</th>
+                        <th class="py-3 px-4">Mặt hàng</th>
+                        <th class="py-3 px-4">Khách hàng</th>
+                        <th class="py-3 px-4 text-right">SL</th>
+                        <th class="py-3 px-4 text-right">Đơn giá</th>
+                        <th class="py-3 px-4 text-right">Doanh thu</th>
+                        <th class="py-3 px-4 text-right">Lợi nhuận</th>
+                    </tr>
+                `;
+
+                tbody.innerHTML = pageRows.length ? pageRows.map(r => `
+                    <tr class="hover:bg-blue-50/40 transition">
+                        <td class="py-2.5 px-4 whitespace-nowrap">${formatDisplayDate(r.date)}</td>
+                        <td class="py-2.5 px-4 font-mono text-xs font-semibold text-blue-700">${r.invoiceNo}</td>
+                        <td class="py-2.5 px-4">${r.channel}</td>
+                        <td class="py-2.5 px-4">${r.staff}</td>
+                        <td class="py-2.5 px-4 font-medium text-slate-900">${r.productName}</td>
+                        <td class="py-2.5 px-4">${r.customer}</td>
+                        <td class="py-2.5 px-4 text-right font-medium">${formatNumber(r.quantity)}</td>
+                        <td class="py-2.5 px-4 text-right">${formatCurrency(r.price)}</td>
+                        <td class="py-2.5 px-4 text-right font-bold text-slate-900">${formatCurrency(r.revenue)}</td>
+                        <td class="py-2.5 px-4 text-right font-semibold text-emerald-700">${formatCurrency(r.profit)}</td>
+                    </tr>
+                `).join('') : `<tr><td colspan="10" class="py-8 text-center text-slate-400">Không có dữ liệu phù hợp</td></tr>`;
+
+                const sumQty = rows.reduce((s, r) => s + r.quantity, 0);
+                const sumRev = rows.reduce((s, r) => s + r.revenue, 0);
+                const sumProfit = rows.reduce((s, r) => s + r.profit, 0);
+
+                tfoot.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-3 px-4 text-right uppercase">Tổng cộng (${rows.length} giao dịch):</td>
+                        <td class="py-3 px-4 text-right">${formatNumber(sumQty)}</td>
+                        <td class="py-3 px-4"></td>
+                        <td class="py-3 px-4 text-right text-blue-800">${formatCurrency(sumRev)}</td>
+                        <td class="py-3 px-4 text-right text-emerald-800">${formatCurrency(sumProfit)}</td>
+                    </tr>
+                `;
+
+                document.getElementById('table-summary-info').textContent = `Hiển thị ${pageRows.length} / ${rows.length} giao dịch chi tiết`;
+                paginationDiv.classList.remove('hidden');
+                document.getElementById('pagination-info').textContent = `Trang ${currentPage} / ${totalPages}`;
+                document.getElementById('btn-prev-page').disabled = currentPage <= 1;
+                document.getElementById('btn-next-page').disabled = currentPage >= totalPages;
+
+            } else {
+                // Bảng tổng hợp theo chiều (Kênh, Nhân viên, Mặt hàng, Khách hàng)
+                paginationDiv.classList.add('hidden');
+                const fieldMap = {
+                    channel: { key: 'channel', label: 'Kênh bán hàng' },
+                    staff: { key: 'staff', label: 'Nhân viên bán hàng' },
+                    product: { key: 'productName', label: 'Tên mặt hàng' },
+                    customer: { key: 'customer', label: 'Khách hàng' }
+                };
+
+                const cfg = fieldMap[currentTableTab];
+                const allAgg = aggregateByField(cfg.key);
+                const totalAllRev = allAgg.reduce((s, x) => s + x.revenue, 0);
+
+                const rows = allAgg.filter(item => {
+                    if (!query) return true;
+                    return removeVietnameseTones(`${item.name} ${item.code} ${item.category}`).includes(query);
+                });
+
+                thead.innerHTML = `
+                    <tr>
+                        <th class="py-3 px-4 w-12 text-center">STT</th>
+                        <th class="py-3 px-4">${cfg.label}</th>
+                        <th class="py-3 px-4 text-right">Số đơn</th>
+                        <th class="py-3 px-4 text-right">Sản lượng</th>
+                        <th class="py-3 px-4 text-right">Doanh thu</th>
+                        <th class="py-3 px-4 text-right">Tỷ trọng DT</th>
+                        <th class="py-3 px-4 text-right">Lợi nhuận gộp</th>
+                        <th class="py-3 px-4 text-right">Biên LN (%)</th>
+                    </tr>
+                `;
+
+                tbody.innerHTML = rows.length ? rows.map((item, idx) => {
+                    const share = totalAllRev > 0 ? ((item.revenue / totalAllRev) * 100).toFixed(1) : '0.0';
+                    return `
+                        <tr class="hover:bg-blue-50/40 transition">
+                            <td class="py-2.5 px-4 text-center font-semibold text-slate-500">${idx + 1}</td>
+                            <td class="py-2.5 px-4 font-semibold text-slate-900">${item.name}</td>
+                            <td class="py-2.5 px-4 text-right">${formatNumber(item.orderCount)}</td>
+                            <td class="py-2.5 px-4 text-right">${formatNumber(item.quantity)}</td>
+                            <td class="py-2.5 px-4 text-right font-bold text-slate-900">${formatCurrency(item.revenue)}</td>
+                            <td class="py-2.5 px-4 text-right">
+                                <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold text-xs">${share}%</span>
+                            </td>
+                            <td class="py-2.5 px-4 text-right font-semibold text-emerald-700">${formatCurrency(item.profit)}</td>
+                            <td class="py-2.5 px-4 text-right font-medium">${item.margin.toFixed(1)}%</td>
+                        </tr>
+                    `;
+                }).join('') : `<tr><td colspan="8" class="py-8 text-center text-slate-400">Không có dữ liệu phù hợp</td></tr>`;
+
+                const sumOrders = rows.reduce((s, r) => s + r.orderCount, 0);
+                const sumQty = rows.reduce((s, r) => s + r.quantity, 0);
+                const sumRev = rows.reduce((s, r) => s + r.revenue, 0);
+                const sumProfit = rows.reduce((s, r) => s + r.profit, 0);
+                const avgMargin = sumRev > 0 ? ((sumProfit / sumRev) * 100).toFixed(1) : '0.0';
+
+                tfoot.innerHTML = `
+                    <tr>
+                        <td colspan="2" class="py-3 px-4 text-right uppercase">Tổng cộng (${rows.length} mục):</td>
+                        <td class="py-3 px-4 text-right">${formatNumber(sumOrders)}</td>
+                        <td class="py-3 px-4 text-right">${formatNumber(sumQty)}</td>
+                        <td class="py-3 px-4 text-right text-blue-800">${formatCurrency(sumRev)}</td>
+                        <td class="py-3 px-4 text-right">100%</td>
+                        <td class="py-3 px-4 text-right text-emerald-800">${formatCurrency(sumProfit)}</td>
+                        <td class="py-3 px-4 text-right">${avgMargin}%</td>
+                    </tr>
+                `;
+
+                document.getElementById('table-summary-info').textContent = `Tổng hợp ${rows.length} nhóm dữ liệu`;
+            }
+        }
+
+        function changePage(delta) {
+            currentPage += delta;
+            renderActiveTable();
+        }
+
+        // =========================================================================
+        // 10. XUẤT FILE EXCEL BÁO CÁO ĐA SHEET
+        // =========================================================================
+        function exportReportExcel() {
+            if (!filteredSalesData.length) {
+                showToast('Không có dữ liệu để xuất báo cáo!', 'warning');
+                return;
+            }
+
+            const wb = XLSX.utils.book_new();
+
+            // Helper tạo sheet tổng hợp
+            const createSummarySheet = (title, fieldKey) => {
+                const agg = aggregateByField(fieldKey);
+                const totalRev = agg.reduce((s, x) => s + x.revenue, 0);
+                const aoa = [
+                    [unitConfig.companyName],
+                    [`MST: ${unitConfig.taxCode} - Địa chỉ: ${unitConfig.address}`],
+                    [`BÁO CÁO PHÂN TÍCH DOANH THU ${title.toUpperCase()}`],
+                    [`Kỳ báo cáo: ${document.getElementById('display-report-period').textContent}`],
+                    [],
+                    ['STT', title, 'Số đơn hàng', 'Sản lượng', 'Doanh thu (VNĐ)', 'Tỷ trọng (%)', 'Lợi nhuận gộp (VNĐ)', 'Biên LN (%)'],
+                    ...agg.map((item, i) => [
+                        i + 1,
+                        item.name,
+                        item.orderCount,
+                        item.quantity,
+                        item.revenue,
+                        totalRev > 0 ? Number(((item.revenue / totalRev) * 100).toFixed(2)) : 0,
+                        item.profit,
+                        Number(item.margin.toFixed(2))
+                    ])
+                ];
+                const ws = XLSX.utils.aoa_to_sheet(aoa);
+                ws['!cols'] = [{ wch: 6 }, { wch: 35 }, { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 14 }, { wch: 18 }, { wch: 14 }];
+                return ws;
+            };
+
+            XLSX.utils.book_append_sheet(wb, createSummarySheet('Theo Kênh Bán Hàng', 'channel'), 'Theo_Kenh');
+            XLSX.utils.book_append_sheet(wb, createSummarySheet('Theo Nhân Viên', 'staff'), 'Theo_Nhan_Vien');
+            XLSX.utils.book_append_sheet(wb, createSummarySheet('Theo Mặt Hàng', 'productName'), 'Theo_Mat_Hang');
+            XLSX.utils.book_append_sheet(wb, createSummarySheet('Theo Khách Hàng', 'customer'), 'Theo_Khach_Hang');
+
+            // Sheet sổ chi tiết
+            const detailAoa = [
+                ['Ngày chứng từ', 'Số hóa đơn', 'Kênh bán hàng', 'Nhân viên', 'Mã hàng', 'Tên mặt hàng', 'Nhóm hàng', 'Khách hàng', 'Số lượng', 'Đơn giá', 'Doanh thu', 'Giá vốn', 'Lợi nhuận gộp'],
+                ...filteredSalesData.map(r => [
+                    r.date, r.invoiceNo, r.channel, r.staff, r.productCode, r.productName, r.category, r.customer,
+                    r.quantity, r.price, r.revenue, r.cost, r.profit
+                ])
+            ];
+            const wsDetail = XLSX.utils.aoa_to_sheet(detailAoa);
+            wsDetail['!cols'] = [{ wch: 14 }, { wch: 12 }, { wch: 22 }, { wch: 20 }, { wch: 10 }, { wch: 30 }, { wch: 18 }, { wch: 32 }, { wch: 10 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
+            XLSX.utils.book_append_sheet(wb, wsDetail, 'So_Chi_Tiet');
+
+            const fileName = `Bao_Cao_Ban_Hang_${new Date().toISOString().slice(0, 10)}.xlsx`;
+            XLSX.writeFile(wb, fileName);
+            showToast(`Đã xuất file ${fileName} gồm 5 sheet phân tích chi tiết!`, 'success');
+        }
+    </script>
+</body>
+</html>
